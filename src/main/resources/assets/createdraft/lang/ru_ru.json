@@ -1,0 +1,19 @@
+{
+  "createdraft.configuration.draft": "Упряжь",
+  "createdraft.configuration.draft.enabled": "Тяга включена",
+  "createdraft.configuration.draft.enabled.tooltip": "Выключатель. Выключено — мобы не толкают конструкции.",
+  "createdraft.configuration.draft.default_strength": "Сила по умолчанию",
+  "createdraft.configuration.draft.default_strength.tooltip": "Потолок импульса за тик, если тип моба не указан в списке.",
+  "createdraft.configuration.draft.strength": "Сила по типу и тегу",
+  "createdraft.configuration.draft.strength.tooltip": "namespace:path=число для типа, #namespace:path=число для тега. Тип важнее тега.",
+  "createdraft.configuration.draft.potion_multiplier": "Множитель зелий",
+  "createdraft.configuration.draft.potion_multiplier.tooltip": "0.5: Сила I умножает тягу на 1.5, Замедление I делит на 1.5. 0 отключает зелья.",
+  "createdraft.configuration.draft.water_multiplier": "Множитель воды",
+  "createdraft.configuration.draft.water_multiplier.tooltip": "Множитель, пока моб в воде. 1 — как на суше.",
+  "createdraft.configuration.draft.max_mobs": "Сколько мобов толкают",
+  "createdraft.configuration.draft.max_mobs.tooltip": "Сколько мобов одной конструкции за тик добавляют силу. Первые по UUID.",
+  "createdraft.configuration.draft.fatigue_interval_ticks": "Тики до усталости",
+  "createdraft.configuration.draft.fatigue_interval_ticks.tooltip": "Сколько тиков моб тянет до отдыха. 0 выключает усталость. 20 тиков — секунда.",
+  "createdraft.configuration.draft.rest_duration_ticks": "Тики отдыха",
+  "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Сколько тиков нет силы и висит Замедление I. Приручённый фантом садится, если это умеет мод."
+}

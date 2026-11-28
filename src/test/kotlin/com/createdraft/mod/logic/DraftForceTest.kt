@@ -1,0 +1,105 @@
+package com.createdraft.mod.logic
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.math.abs
+
+class DraftForceTest {
+    @Test
+    fun typeBeatsTagAndTagsTakeTheGreaterValue() {
+        val parsed = DraftForce.parseRules(
+            listOf(
+                "minecraft:horse=140",
+                "#minecraft:raiders=30",
+                "#minecraft:undead=80",
+                "not a rule",
+                "// comment",
+            ),
+        )
+        assertEquals(1, parsed.skipped)
+        assertEquals(3, parsed.rules.size)
+        assertEquals(
+            140.0,
+            DraftForce.resolveStrength("minecraft:horse", setOf("minecraft:raiders"), parsed.rules, 40.0),
+        )
+        assertEquals(
+            80.0,
+            DraftForce.resolveStrength("minecraft:zombie", setOf("minecraft:raiders", "minecraft:undead"), parsed.rules, 40.0),
+        )
+        assertEquals(40.0, DraftForce.resolveStrength("minecraft:pig", emptySet(), parsed.rules, 40.0))
+    }
+
+    @Test
+    fun potionAndWaterScaleTheStrength() {
+        assertEquals(1.5, DraftForce.potionScale(0, null, 0.5), 1.0e-9)
+        assertEquals(2.0, DraftForce.potionScale(1, null, 0.5), 1.0e-9)
+        assertEquals(1.0 / 1.5, DraftForce.potionScale(null, 0, 0.5), 1.0e-9)
+        assertEquals(1.0, DraftForce.potionScale(0, 0, 0.5), 1.0e-9)
+        assertEquals(0.6, DraftForce.environmentScale(true, 0.6))
+        assertEquals(1.0, DraftForce.environmentScale(false, 0.6))
+    }
+
+    @Test
+    fun impulseFollowsMotionAndStopsAtTheStrengthCap() {
+        val impulse = DraftForce.cappedImpulse(0.3, 0.0, 0.4, 140.0)
+        requireNotNull(impulse)
+        assertEquals(140.0, impulse.length(), 1.0e-9)
+        assertTrue(impulse.x > 0.0 && impulse.z > 0.0)
+        assertNull(DraftForce.cappedImpulse(0.0, 0.0, 0.0, 140.0))
+        assertNull(DraftForce.cappedImpulse(1.0, 0.0, 0.0, 0.0))
+    }
+
+    @Test
+    fun relativeMotionSubtractsTheContraption() {
+        val relative = DraftForce.relativeMotion(0.4, 0.1, 0.0, 0.4, 0.0, 0.0)
+        assertEquals(0.0, relative.x, 1.0e-9)
+        assertEquals(0.1, relative.y, 1.0e-9)
+    }
+
+    @Test
+    fun onlyTheFirstSortedMobsAreKept() {
+        assertEquals(setOf("a", "b"), DraftForce.selectFirst(listOf("c", "a", "b", "a"), 2))
+        assertTrue(DraftForce.selectFirst(listOf("a"), 0).isEmpty())
+    }
+
+    @Test
+    fun fatigueRestsThenWorksAgain() {
+        val start = DraftForce.tickFatigue(2, 0, true, 3, 2)
+        assertTrue(start.restStarted)
+        assertFalse(start.applyForce)
+        assertEquals(2, start.restTicks)
+        val resting = DraftForce.tickFatigue(0, 1, true, 3, 2)
+        assertEquals(0, resting.restTicks)
+        assertFalse(resting.applyForce)
+        val fresh = DraftForce.tickFatigue(0, 0, true, 3, 2)
+        assertTrue(fresh.applyForce)
+        assertEquals(1, fresh.workTicks)
+        val paused = DraftForce.tickFatigue(1, 0, false, 3, 2)
+        assertEquals(1, paused.workTicks)
+        assertFalse(paused.applyForce)
+    }
+
+    @Test
+    fun zeroIntervalDisablesFatigue() {
+        val tick = DraftForce.tickFatigue(9, 4, true, 0, 2)
+        assertTrue(tick.applyForce)
+        assertEquals(0, tick.restTicks)
+        assertEquals(0, tick.workTicks)
+    }
+
+    @Test
+    fun cruisePrefersMotionThenLook() {
+        val moving = DraftForce.cruiseDirection(0.0, 3.0, 1.0, 0.0)
+        assertEquals(0.0, moving.first, 1.0e-9)
+        assertEquals(1.0, moving.second, 1.0e-9)
+        val looking = DraftForce.cruiseDirection(0.0, 0.0, -2.0, 0.0)
+        assertEquals(-1.0, looking.first, 1.0e-9)
+        assertTrue(abs(looking.second) < 1.0e-9)
+        val fallback = DraftForce.cruiseDirection(0.0, 0.0, 0.0, 0.0)
+        assertEquals(0.0, fallback.first)
+        assertEquals(1.0, fallback.second)
+    }
+}

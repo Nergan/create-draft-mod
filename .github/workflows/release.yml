@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+# Пуш в main пересобирает мод и обновляет GitHub Release для пары
+# Minecraft 1.21.1 / NeoForge. Тег minecraft-1.21.1-neoforge двигает только
+# этот workflow. Ветку main он не переписывает.
+# Modrinth, CurseForge, Nexus и McnCDN здесь нет.
+
+jobs:
+  release:
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read versions from gradle.properties
+        id: versions
+        run: |
+          set -euo pipefail
+          mod_version="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2- | tr -d '\r')"
+          sable_version="$(grep -E '^sable_version=' gradle.properties | cut -d= -f2- | tr -d '\r')"
+          echo "mod_version=${mod_version}" >> "$GITHUB_OUTPUT"
+          echo "sable_version=${sable_version}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.7"
+
+      - name: Build and test
+        run: gradle build --stacktrace
+
+      - name: Collect release jars
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          shopt -s nullglob
+          jars=(build/libs/createdraft-*.jar)
+          if [[ ${#jars[@]} -eq 0 ]]; then
+            echo "No createdraft jar in build/libs"
+            exit 1
+          fi
+          for jar in "${jars[@]}"; do
+            case "${jar}" in
+              *-sources.jar|*-javadoc.jar) continue ;;
+              *) cp -v "${jar}" release-assets/ ;;
+            esac
+          done
+          test -f "release-assets/createdraft-neoforge-1.21.1-${{ steps.versions.outputs.mod_version }}.jar"
+          ls -lh release-assets
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf release-split
+          dir="release-split/minecraft-1.21.1-neoforge"
+          mkdir -p "${dir}"
+          printf '%s\n' "Create Draft for Minecraft 1.21.1 NeoForge" > "${dir}/title.txt"
+          cat > "${dir}/body.md" <<EOF
+          Minecraft **1.21.1** / NeoForge. Положите jar в папку \`mods\`.
+
+          | Файл | Нужен | Откуда |
+          | --- | --- | --- |
+          | \`createdraft-neoforge-1.21.1-${{ steps.versions.outputs.mod_version }}.jar\` | Да | этот мод |
+          | Sable ${{ steps.versions.outputs.sable_version }} или новее в пределах 2.x | Да | [Sable](https://modrinth.com/mod/sable) |
+          | Kotlin for Forge 5.8+ | Да | [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge) |
+          | Create 6 и Create Aeronautics | Для тележек и дирижаблей | ставятся отдельно |
+
+          Fabric-сборки нет: Create 6 для 1.21.1 выходит только под NeoForge. \`*-sources.jar\` ставить не нужно. В игре эта сборка не проверялась.
+          EOF
+          cp -v release-assets/createdraft-*.jar "${dir}/"
+          python3 .github/scripts/publish-split-releases.py release-split

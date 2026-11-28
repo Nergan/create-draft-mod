@@ -1,0 +1,19 @@
+{
+  "createdraft.configuration.draft": "Harness",
+  "createdraft.configuration.draft.enabled": "Pulling enabled",
+  "createdraft.configuration.draft.enabled.tooltip": "Off means leashed mobs do not push contraptions.",
+  "createdraft.configuration.draft.default_strength": "Default strength",
+  "createdraft.configuration.draft.default_strength.tooltip": "Impulse cap per tick when the mob type is not listed.",
+  "createdraft.configuration.draft.strength": "Strength by type and tag",
+  "createdraft.configuration.draft.strength.tooltip": "namespace:path=number for a type, #namespace:path=number for a tag. A type wins over a tag.",
+  "createdraft.configuration.draft.potion_multiplier": "Potion multiplier",
+  "createdraft.configuration.draft.potion_multiplier.tooltip": "0.5: Strength I multiplies pull by 1.5, Slowness I divides it by 1.5. 0 ignores potions.",
+  "createdraft.configuration.draft.water_multiplier": "Water multiplier",
+  "createdraft.configuration.draft.water_multiplier.tooltip": "Multiplier while the mob is in water. 1 matches dry ground.",
+  "createdraft.configuration.draft.max_mobs": "Mobs that add force",
+  "createdraft.configuration.draft.max_mobs.tooltip": "How many mobs on one contraption add force each tick. The first UUIDs win.",
+  "createdraft.configuration.draft.fatigue_interval_ticks": "Ticks until fatigue",
+  "createdraft.configuration.draft.fatigue_interval_ticks.tooltip": "How long a mob pulls before resting. 0 disables fatigue. 20 ticks is one second.",
+  "createdraft.configuration.draft.rest_duration_ticks": "Rest ticks",
+  "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Ticks with no force and Slowness I. A tamed phantom sits if that mod exposes the call."
+}
