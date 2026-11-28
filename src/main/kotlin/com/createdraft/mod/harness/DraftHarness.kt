@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.TagKey
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.FlyingAnimal
+import net.minecraft.world.entity.animal.FlyingAnimal
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 
