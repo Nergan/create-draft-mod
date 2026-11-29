@@ -91,6 +91,15 @@ class DraftForceTest {
     }
 
     @Test
+    fun walkingAroundAShaftMakesRpm() {
+        val rpm = ShaftDrive.rpm(3.0, 0.0, 0.0, 0.2)
+        assertEquals(12.732395, rpm, 1.0e-4)
+        assertEquals(0.0, ShaftDrive.rpm(0.2, 0.0, 0.0, 0.2))
+        assertEquals(0.0, ShaftDrive.rpm(3.0, 0.0, 0.0, 0.0))
+        assertTrue(ShaftDrive.rpm(0.0, 3.0, 0.2, 0.0) < 0.0)
+    }
+
+    @Test
     fun cruisePrefersMotionThenLook() {
         val moving = DraftForce.cruiseDirection(0.0, 3.0, 1.0, 0.0)
         assertEquals(0.0, moving.first, 1.0e-9)

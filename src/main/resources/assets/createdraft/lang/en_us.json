@@ -15,5 +15,6 @@
   "createdraft.configuration.draft.fatigue_interval_ticks": "Ticks until fatigue",
   "createdraft.configuration.draft.fatigue_interval_ticks.tooltip": "How long a mob pulls before resting. 0 disables fatigue. 20 ticks is one second.",
   "createdraft.configuration.draft.rest_duration_ticks": "Rest ticks",
-  "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Ticks with no force and Slowness I. A tamed phantom sits if that mod exposes the call."
+  "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Ticks with no force and Slowness I. A tamed phantom sits if that mod exposes the call.",
+  "entity.createdraft.shaft_hitch": "Shaft hitch"
 }

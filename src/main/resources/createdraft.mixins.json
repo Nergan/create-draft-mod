@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.createdraft.mod.mixin",
+  "plugin": "com.createdraft.mod.mixin.CreateMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ShaftSpeedMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

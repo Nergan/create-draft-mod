@@ -2,6 +2,7 @@ package com.createdraft.mod.loader
 
 import com.createdraft.mod.cruise.DraftCruise
 import com.createdraft.mod.harness.DraftHarness
+import com.createdraft.mod.shaft.ShaftLeash
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.PathfinderMob
@@ -24,6 +25,7 @@ object DraftEvents {
         bus.addListener(::onJoin)
         bus.addListener(::onMount)
         bus.addListener(::onSneak)
+        bus.addListener(::onShaft)
     }
 
     private fun onServerTickPre(event: ServerTickEvent.Pre) {
@@ -49,6 +51,10 @@ object DraftEvents {
         val mount = event.entityBeingMounted as? PathfinderMob ?: return
         val rider = event.entityMounting as? Player ?: return
         DraftCruise.onMountChange(mount, rider, event.isMounting)
+    }
+
+    private fun onShaft(event: PlayerInteractEvent.RightClickBlock) {
+        ShaftLeash.onBlockClick(event)
     }
 
     private fun onSneak(event: PlayerInteractEvent.EntityInteract) {
