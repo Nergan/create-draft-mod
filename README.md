@@ -1,70 +1,72 @@
 # Create Draft
 
-Мод для Minecraft **1.21.1** и **NeoForge**. Моб на обычном ванильном поводке, привязанный к забору на физической конструкции [Sable](https://modrinth.com/mod/sable), толкает эту конструкцию: тележку или дирижабль Create Aeronautics, если они собраны как sub-level Sable.
+**[English](README.md)** · **[Русский](README.ru.md)**
 
-Код мода под лицензией [MPL-2.0](LICENSE). Sable в jar не входит.
+A **Minecraft 1.21.1** mod for **NeoForge**. A mob on an ordinary vanilla lead, tied to a fence on a physical [Sable](https://modrinth.com/mod/sable) contraption, pushes that contraption: a minecart or a Create Aeronautics airship, when those are assembled as a Sable sub-level.
 
-## Почему только NeoForge
+The mod's own code is [MPL-2.0](LICENSE). Sable is not inside the jar.
 
-У Create 6 для Minecraft 1.21.1 нет Fabric-версии, а Create Aeronautics собирается только под NeoForge. Этот мод зовёт физику Sable и поэтому тоже только NeoForge. Это осознанное отступление от обычного правила «сразу NeoForge и Fabric».
+## Why NeoForge only
 
-Нужны:
+Create 6 for Minecraft 1.21.1 has no Fabric build, and Create Aeronautics is built for NeoForge only. This mod calls Sable's physics, so it is NeoForge only too. That is a deliberate exception to the usual rule of shipping NeoForge and Fabric together.
 
-- NeoForge **21.1.228** или новее. Sable 2.0.6 сам требует этот диапазон. Каталожный пин мастерской 21.1.209 для этого мода мал.
-- Kotlin for Forge **5.8** или новее.
-- Sable **2.0.6** до **3.0.0**, не включая 3. Координата сборки: `dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.6`.
-- Для тележек и дирижаблей Create — Create 6 и Create Aeronautics. Самому моду они не обязательны: без собранной конструкции Sable толкать нечего.
+You need:
 
-## Это не вторая верёвка
+- NeoForge **21.1.228** or newer. Sable 2.0.6 itself requires that range. The workshop catalog pin 21.1.209 is too old for this mod.
+- Kotlin for Forge **5.8** or newer.
+- Sable **2.0.6** up to but not including **3.0.0**. The build coordinate is `dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.6`.
+- Create 6 and Create Aeronautics, for Create minecarts and airships. The mod itself does not require them: with no assembled Sable contraption there is nothing to push.
 
-Связать две конструкции канатом уже умеет Create Aeronautics: блоки Rope Connector и Rope Winch и предмет Rope Coupling. Этот мод тот канат не повторяет и второго способа связать две конструкции не добавляет.
+## This is not a second rope
 
-Отличие от [Create: Towed](https://modrinth.com/mod/create-towed) 1.3.0:
+Create Aeronautics can already tie two contraptions together with Rope Connector blocks, a Rope Winch, and the Rope Coupling item. This mod does not repeat that rope and does not add a second way to tie two contraptions together.
+
+How it differs from [Create: Towed](https://modrinth.com/mod/create-towed) 1.3.0:
 
 | | Create: Towed | Create Draft |
 | --- | --- | --- |
-| Чем цепляют | Предмет Rope Coupling к Rope Connector или Rope Winch | Ванильный поводок к забору (`#minecraft:fences`) на конструкции |
-| Откуда сила | Размер хитбокса моба | Серверный конфиг: тип, тег, зелья, вода, число мобов |
-| Усталость | Нет | Есть: потом Замедление и пауза силы |
-| Круиз без седока | Нет | Есть, для ванильных верховых маунтов, насколько это позволяет сервер |
-| Зависимость | Sable, свой канат | Sable. Towed не нужен и в jar не кладётся |
+| What attaches the mob | The Rope Coupling item, to a Rope Connector or a Rope Winch | A vanilla lead, to a fence (`#minecraft:fences`) on the contraption |
+| Where the force comes from | The mob's hitbox size | The server config: type, tag, potions, water, mob count |
+| Fatigue | No | Yes: Slowness afterwards, and the force pauses |
+| Cruise with no rider | No | Yes, for vanilla rideable mounts, as far as the server allows |
+| Dependency | Sable, and its own rope | Sable. Towed is not required and is not placed in the jar |
 
-Оба мода можно поставить вместе. Общих миксинов в `Entity.move` и в пакет движения седока у Create Draft нет. Если один и тот же моб и на канате Towed, и на ванильном поводке, силу могут добавить оба мода.
+Both mods can be installed together. Create Draft has no shared mixins in `Entity.move` or in the rider movement packet. If the same mob is on a Towed rope and on a vanilla lead, both mods can add force.
 
-## Как это задумано
+## How it is meant to work
 
-1. Игрок привязывает живое существо ванильным поводком к забору, который стоит на конструкции Sable. Узел поводка едет вместе с конструкцией. Пока моб просто стоит, конструкцию он не толкает: Sable тянет моба к узлу, обратной силы само по себе нет.
-2. Раз за серверный тик, на первом физическом подшаге Sable, к точке узла прикладывается импульс. Направление — горизонтальный ход моба относительно конструкции. У летающего существа (`FlyingAnimal`, полёт на элитрах) учитывается и вертикаль. Длина импульса не больше силы из конфига. Подшагов физики за тик несколько, импульс на каждый из них не повторяется.
-3. Сила берётся из списка `strength` (сначала точный тип, потом наибольший подошедший тег), иначе `default_strength`. Дальше множитель зелий и множитель воды. Сила I при `potion_multiplier` 0.5 умножает тягу на 1.5, Замедление I делит на 1.5.
-4. С одной конструкции силу добавляют только первые `max_mobs` мобов по UUID. Остальные поводок держат, но не толкают и усталость не копят.
-5. После `fatigue_interval_ticks` тиков тяги моб получает Замедление I на `rest_duration_ticks` и на это время силу не добавляет. Если это приручённый фантом мода `tamedphantoms` и у класса есть `setOrderedToSit`, он садится. В публичном `TamedPhantomsApi` посадки нет. Нет мода или метода — сервер не падает, сила просто не добавляется. `fatigue_interval_ticks = 0` выключает усталость.
-6. Круиз: игрок слезает с ванильного верхового маунта (лошадь, осёл, мул, верблюд, лошадь-скелет, лошадь-зомби, свинья, лавомерка), пока тот привязан к забору конструкции. На сервере ставится флаг, и маунт продолжает идти в сторону, куда шёл (если ход почти нулевой — куда смотрел), пока поводок на конструкции или пока игрок не кликнет по нему крадучись. Крадёжный клик круиз снимает, поводок не рвёт.
+1. The player ties a living creature to a fence that stands on a Sable contraption, using a vanilla lead. The lead knot rides with the contraption. While the mob simply stands there, it does not push the contraption: Sable pulls the mob toward the knot, and that pull has no reverse force by itself.
+2. Once per server tick, on Sable's first physics substep, an impulse is applied at the knot. The direction is the mob's horizontal movement relative to the contraption. A flying creature (`FlyingAnimal`, or elytra flight) also contributes vertical movement. The impulse is no longer than the configured strength. A tick has several physics substeps, and the impulse is not repeated on each of them.
+3. Strength comes from the `strength` list (an exact type first, then the highest matching tag), otherwise `default_strength`. Then the potion multiplier and the water multiplier. Strength I at `potion_multiplier` 0.5 multiplies the pull by 1.5. Slowness I divides it by 1.5.
+4. Only the first `max_mobs` mobs on one contraption, ordered by UUID, add force. The others keep the lead, but they do not push and they do not accumulate fatigue.
+5. After `fatigue_interval_ticks` ticks of pulling, the mob receives Slowness I for `rest_duration_ticks` and adds no force during that time. If it is a tamed phantom from the `tamedphantoms` mod and the class has `setOrderedToSit`, it sits. The public `TamedPhantomsApi` has no sit method. If the mod or the method is missing, the server does not crash: the force is simply not added. `fatigue_interval_ticks = 0` turns fatigue off.
+6. Cruise: the player dismounts a vanilla rideable mount (horse, donkey, mule, camel, skeleton horse, zombie horse, pig, strider) while it is tied to a fence on the contraption. The server sets a flag, and the mount keeps walking the way it was walking (if that movement was almost zero, the way it was looking) until the lead leaves the contraption or the player crouch-clicks it. A crouch-click clears cruise and does not break the lead.
 
-Круиз — запасной режим. Пока на маунте сидит игрок, положение считает клиент седока, и сервер видит не каждый шаг. Флаг включается уже после спешивания, когда маунтом снова владеет сервер. На практике лошадь может идти неровно: ванильные цели тоже хотят гулять, а поводок короче десяти блоков всё так же рвётся по правилам Minecraft.
+Cruise is a fallback. While a player is riding, the rider's client owns the position, and the server does not see every step. The flag turns on after dismount, when the server owns the mount again. In practice a horse can walk unevenly: vanilla goals also want to wander, and a lead shorter than ten blocks still breaks under Minecraft's own rules.
 
-Числа силы в конфиге — оценка для плейтеста, не замер в мире. Лошадь 140, корова 70, волк 25, остальные типы из списка рядом с этим порядком, все прочие — 40.
+The strength numbers in the config are a playtest estimate, not a measurement in a world. A horse is 140, a cow 70, a wolf 25, the other listed types sit near that order, and everything else is 40.
 
-## Ключи конфига
+## Config keys
 
-Файл мира: `config/createdraft-server.toml`, секция `[draft]`.
+World file: `config/createdraft-server.toml`, section `[draft]`.
 
-| Ключ | По умолчанию | Смысл |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `true` | Общий выключатель |
-| `default_strength` | `40.0` | Потолок импульса за тик, если тип не найден |
-| `strength` | список типов | `namespace:path=число` или `#namespace:tag=число` |
-| `potion_multiplier` | `0.5` | Шаг Силы и Замедления. `0` — зелья не влияют |
-| `water_multiplier` | `0.6` | Множитель, пока моб в воде |
-| `max_mobs` | `4` | Сколько мобов одной конструкции добавляют силу |
-| `fatigue_interval_ticks` | `1200` | Тики тяги до отдыха. `0` выключает усталость |
-| `rest_duration_ticks` | `200` | Тики отдыха и Замедления I |
+| `enabled` | `true` | Master switch |
+| `default_strength` | `40.0` | Impulse cap per tick when the type is not listed |
+| `strength` | type list | `namespace:path=number` or `#namespace:tag=number` |
+| `potion_multiplier` | `0.5` | Step for Strength and Slowness. `0` means potions do nothing |
+| `water_multiplier` | `0.6` | Multiplier while the mob is in water |
+| `max_mobs` | `4` | How many mobs on one contraption add force |
+| `fatigue_interval_ticks` | `1200` | Ticks of pulling before a rest. `0` turns fatigue off |
+| `rest_duration_ticks` | `200` | Ticks of rest and of Slowness I |
 
-Строка, которую нельзя разобрать, пропускается. Строка с `//` — комментарий.
+A line that cannot be parsed is skipped. A line with `//` is a comment.
 
-## Сборка
+## Build
 
-Локальный `gradle build` на машине, где это писалось, не запускался: декомпиляция Minecraft уже роняла процесс по памяти. Jar собирает GitHub Actions при пуше в `main` и кладёт его в релиз `minecraft-1.21.1-neoforge`. Modrinth, CurseForge, Nexus и McnCDN этот репозиторий не публикует.
+The local `gradle build` was not run on the machine where this was written: decompiling Minecraft had already killed the process for lack of memory. GitHub Actions builds the jar on a push to `main` and puts it on the `minecraft-1.21.1-neoforge` release. This repository does not publish to Modrinth, CurseForge, Nexus, or McnCDN.
 
-## Что не проверялось в игре
+## What has not been checked in game
 
-В мир мод не запускался. Не проверено, что поводок к забору на тележке или дирижабле рисуется, переживает перезаход и что импульс реально сдвигает конструкцию. Не смотрели усталость, зелья, воду, предел числа мобов, посадку фантома, круиз после спешивания и совместную работу с Create: Towed. Юнит-тесты формул лежат в `src/test`, их тоже должен посчитать GitHub Actions, локально они не гонялись.
+The mod has not been launched into a world. It has not been checked that a lead to a fence on a minecart or an airship is drawn, survives a rejoin, or that the impulse actually moves the contraption. Fatigue, potions, water, the mob cap, making the phantom sit, cruise after dismount, and running alongside Create: Towed have not been looked at. Formula unit tests live in `src/test`. GitHub Actions should run them too. They were not run locally.
