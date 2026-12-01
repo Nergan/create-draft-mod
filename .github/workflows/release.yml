@@ -65,6 +65,19 @@ jobs:
             esac
           done
           test -f "release-assets/createdraft-neoforge-1.21.1-${{ steps.versions.outputs.mod_version }}.jar"
+          # Official Modrinth builds, same pins as the Aeronautics pack. Not shaded into this mod.
+          curl -fsSL -o "release-assets/sable-neoforge-1.21.1-2.0.6.jar" \
+            "https://cdn.modrinth.com/data/T9PomCSv/versions/fg9dTRz9/sable-neoforge-1.21.1-2.0.6.jar"
+          curl -fsSL -o "release-assets/kotlinforforge-5.8.0-all.jar" \
+            "https://cdn.modrinth.com/data/ordsPcFz/versions/NOhXtkYk/kotlinforforge-5.8.0-all.jar"
+          curl -fsSL -o "release-assets/create-1.21.1-6.0.10.jar" \
+            "https://cdn.modrinth.com/data/LNytGWDc/versions/UjX6dr61/create-1.21.1-6.0.10.jar"
+          curl -fsSL -o "release-assets/create-aeronautics-bundled-1.21.1-1.3.3.jar" \
+            "https://cdn.modrinth.com/data/oWaK0Q19/versions/demX2roU/create-aeronautics-bundled-1.21.1-1.3.3.jar"
+          test -s "release-assets/sable-neoforge-1.21.1-2.0.6.jar"
+          test -s "release-assets/kotlinforforge-5.8.0-all.jar"
+          test -s "release-assets/create-1.21.1-6.0.10.jar"
+          test -s "release-assets/create-aeronautics-bundled-1.21.1-1.3.3.jar"
           ls -lh release-assets
 
       - name: Publish GitHub release
@@ -85,11 +98,12 @@ jobs:
           | Файл | Нужен | Откуда |
           | --- | --- | --- |
           | \`createdraft-neoforge-1.21.1-${{ steps.versions.outputs.mod_version }}.jar\` | Да | этот мод |
-          | Sable ${{ steps.versions.outputs.sable_version }} или новее в пределах 2.x | Да | [Sable](https://modrinth.com/mod/sable) |
-          | Kotlin for Forge 5.8+ | Да | [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge) |
-          | Create 6 и Create Aeronautics | Для тележек и дирижаблей | ставятся отдельно |
+          | \`sable-neoforge-1.21.1-2.0.6.jar\` | Да | [Sable 2.0.6](https://modrinth.com/mod/sable), официальная сборка |
+          | \`kotlinforforge-5.8.0-all.jar\` | Да | [Kotlin for Forge 5.8.0](https://modrinth.com/mod/kotlin-for-forge), официальная сборка |
+          | \`create-1.21.1-6.0.10.jar\` | Для валов, шестерён и тележек | [Create 6.0.10](https://modrinth.com/mod/create), официальная сборка |
+          | \`create-aeronautics-bundled-1.21.1-1.3.3.jar\` | Нет, только для дирижаблей и машин | [Create Aeronautics 1.3.3](https://modrinth.com/mod/create-aeronautics), официальная сборка |
 
-          Fabric-сборки нет: Create 6 для 1.21.1 выходит только под NeoForge. \`*-sources.jar\` ставить не нужно. В игре эта сборка не проверялась.
+          Чужие jar здесь только чтобы поставить всё с одной страницы. В этот мод они не вшиты. \`all-jars.zip\` содержит все jar со страницы. Fabric-сборки нет: Create 6 для 1.21.1 выходит только под NeoForge. \`*-sources.jar\` ставить не нужно. В игре эта сборка не проверялась.
           EOF
-          cp -v release-assets/createdraft-*.jar "${dir}/"
+          cp -v release-assets/*.jar "${dir}/"
           python3 .github/scripts/publish-split-releases.py release-split

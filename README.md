@@ -17,6 +17,8 @@ You need:
 - Sable **2.0.6** up to but not including **3.0.0**. The build coordinate is `dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.6`.
 - Create 6 and Create Aeronautics, for Create minecarts and airships. The mod itself does not require them: with no assembled Sable contraption there is nothing to push.
 
+The GitHub release also carries the official jars, separate from this mod: Sable 2.0.6, Kotlin for Forge 5.8.0, Create 6.0.10, and Create Aeronautics 1.3.3. Aeronautics is the optional one. The same files are uploaded to the Nexus page.
+
 ## This is not a second rope
 
 Create Aeronautics can already tie two contraptions together with Rope Connector blocks, a Rope Winch, and the Rope Coupling item. This mod does not repeat that rope and does not add a second way to tie two contraptions together.
