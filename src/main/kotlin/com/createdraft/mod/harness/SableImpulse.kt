@@ -3,9 +3,12 @@ package com.createdraft.mod.harness
 import com.createdraft.mod.CreateDraftMod
 import dev.ryanhcode.sable.Sable
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer
 import dev.ryanhcode.sable.sublevel.ServerSubLevel
 import net.minecraft.core.BlockPos
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
@@ -101,25 +104,74 @@ object SableImpulse {
         return if (near(fromRaw)) fromRaw else null
     }
 
+    /**
+     * Точка поводка в координатах мира. Узел на плоте хранится в координатах
+     * плота, и вычитание его из позиции моба даёт тысячи блоков вместо поводка.
+     */
+    fun worldPoint(level: Level, point: Vec3): Vec3 {
+        return try {
+            val server = level as? ServerLevel
+            if (server != null) {
+                val block = BlockPos.containing(point)
+                val container = ServerSubLevelContainer.getContainer(server) ?: return point
+                if (container.inBounds(block)) {
+                    val sub = container.getPlot(ChunkPos(block))?.subLevel as? ServerSubLevel
+                    if (sub != null && !sub.isRemoved) return sub.logicalPose().transformPosition(point)
+                }
+            }
+            Sable.HELPER.projectOutOfSubLevel(level, point)
+        } catch (error: Throwable) {
+            warn(error)
+            point
+        }
+    }
+
     fun applyPull(subLevel: ServerSubLevel, worldAnchor: Vec3, localDirection: Vec3, deltaV: Double) {
         try {
             if (subLevel.isRemoved || !deltaV.isFinite() || deltaV <= 0.0) return
             val length = localDirection.length()
             if (!length.isFinite() || length < 1.0e-6) return
             val unit = localDirection.scale(1.0 / length)
-            val plot = plotAnchor(subLevel, worldAnchor) ?: return
             val mass = subLevel.massTracker
             if (mass.isInvalid) return
-            val inverse = mass.getInverseNormalMass(
-                Vector3d(plot.x, plot.y, plot.z),
-                Vector3d(unit.x, unit.y, unit.z),
-            )
-            if (!inverse.isFinite() || inverse <= 1.0e-8) return
+            val inverseMass = mass.inverseMass
+            if (!inverseMass.isFinite() || inverseMass <= 1.0e-8) return
+            val plot = plotAnchor(subLevel, worldAnchor)
+            var inverse = inverseMass
+            if (plot != null) {
+                val normal = mass.getInverseNormalMass(
+                    Vector3d(plot.x, plot.y, plot.z),
+                    Vector3d(unit.x, unit.y, unit.z),
+                )
+                if (normal.isFinite() && normal > 1.0e-8 && normal < 2.0) inverse = normal
+            }
             val impulse = (deltaV / inverse).coerceIn(0.0, 80.0)
-            applyLocalImpulse(subLevel, plot, unit.scale(impulse))
+            val handle = RigidBodyHandle.of(subLevel) ?: return
+            if (!handle.isValid) return
+            try {
+                wake(handle)
+            } catch (_: Throwable) {
+            }
+            if (plot != null && inverse != inverseMass) {
+                handle.applyImpulseAtPoint(plot, unit.scale(impulse))
+            } else {
+                handle.applyLinearImpulse(Vector3d(unit.x * impulse, unit.y * impulse, unit.z * impulse))
+            }
         } catch (error: Throwable) {
             warn(error)
         }
+    }
+
+    private fun wake(handle: RigidBodyHandle) {
+        val bodyField = handle.javaClass.getDeclaredField("body")
+        val systemField = handle.javaClass.getDeclaredField("physicsSystem")
+        bodyField.isAccessible = true
+        systemField.isAccessible = true
+        val system = systemField.get(handle) ?: return
+        val body = bodyField.get(handle) ?: return
+        val pipeline = system.javaClass.getMethod("getPipeline").invoke(system) ?: return
+        val wakeUp = pipeline.javaClass.methods.firstOrNull { it.name == "wakeUp" && it.parameterCount == 1 } ?: return
+        wakeUp.invoke(pipeline, body)
     }
 
     fun applyLocalImpulse(subLevel: ServerSubLevel, plotAnchor: Vec3, localImpulse: Vec3) {

@@ -5,7 +5,9 @@
   "plugin": "com.createdraft.mod.mixin.CreateMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ShaftSpeedMixin"
+    "ShaftSpeedMixin",
+    "KineticGhostMixin",
+    "LeashSpanMixin"
   ],
   "injectors": {
     "defaultRequire": 1

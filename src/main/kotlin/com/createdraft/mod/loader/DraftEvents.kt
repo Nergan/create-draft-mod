@@ -4,6 +4,7 @@ import com.createdraft.mod.cruise.DraftCruise
 import com.createdraft.mod.harness.DraftHarness
 import com.createdraft.mod.harness.HarnessHold
 import com.createdraft.mod.harness.KnotCleanup
+import com.createdraft.mod.harness.KnotRelay
 import com.createdraft.mod.shaft.ShaftHitchEntity
 import com.createdraft.mod.shaft.ShaftLeash
 import com.createdraft.mod.shaft.ShaftOrbit
@@ -15,6 +16,7 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.PathfinderMob
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity
 import net.minecraft.world.level.Level
 import net.neoforged.bus.api.EventPriority
 import net.neoforged.neoforge.common.NeoForge
@@ -31,6 +33,7 @@ object DraftEvents {
         val bus = NeoForge.EVENT_BUS
         bus.addListener(::onServerTickPre)
         bus.addListener(::onPhysicsPre)
+        bus.addListener(::onEntityTickPre)
         bus.addListener(::onEntityTick)
         bus.addListener(::onJoin)
         bus.addListener(::onSneak)
@@ -49,11 +52,19 @@ object DraftEvents {
         DraftHarness.flush()
     }
 
+    private fun onEntityTickPre(event: EntityTickEvent.Pre) {
+        val knot = event.entity as? LeashFenceKnotEntity ?: return
+        KnotRelay.relay(knot)
+    }
+
     private fun onEntityTick(event: EntityTickEvent.Post) {
         val entity = event.entity
         DraftHarness.onEntityTick(entity)
         val mount = entity as? PathfinderMob
-        if (mount != null) DraftCruise.trackRider(mount)
+        if (mount != null) {
+            DraftCruise.ensureGoal(mount)
+            DraftCruise.trackRider(mount)
+        }
         val living = entity as? LivingEntity
         if (living != null) KnotCleanup.watch(living)
     }

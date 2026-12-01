@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object ShaftTargets {
     private val speeds = ConcurrentHashMap<String, Float>()
+    private val applied = ConcurrentHashMap<String, Float>()
 
     fun key(level: Level, pos: BlockPos): String {
         val dimension = level.dimension().location()
@@ -20,11 +21,21 @@ object ShaftTargets {
 
     fun set(level: Level, pos: BlockPos, rpm: Double) {
         val id = key(level, pos)
-        if (rpm == 0.0) speeds.remove(id) else speeds[id] = rpm.toFloat()
+        if (rpm == 0.0) {
+            speeds.remove(id)
+            applied.remove(id)
+        } else {
+            speeds[id] = rpm.toFloat()
+            applied[id] = rpm.toFloat()
+        }
     }
 
+    fun applied(level: Level, pos: BlockPos): Float? = applied[key(level, pos)]
+
     fun clear(level: Level, pos: BlockPos) {
-        speeds.remove(key(level, pos))
+        val id = key(level, pos)
+        speeds.remove(id)
+        applied.remove(id)
     }
 
     fun rpm(dimension: ResourceLocation, pos: BlockPos): Float? = speeds["$dimension ${pos.asLong()}"]

@@ -20,7 +20,8 @@ object DraftHarness {
         val settings = DraftServerConfig.snapshot()
         if (!settings.enabled) return
         val link = HarnessFinder.find(entity) ?: return
-        val offset = entity.position().subtract(link.anchor)
+        val mobWorld = SableImpulse.worldPoint(entity.level(), entity.position())
+        val offset = mobWorld.subtract(link.anchor)
         val flying = entity is FlyingAnimal || entity.isFallFlying
         val leashY = if (flying) offset.y else 0.0
         val state = ModAttachments.peek(entity)

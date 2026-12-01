@@ -16,5 +16,7 @@
   "createdraft.configuration.draft.fatigue_interval_ticks.tooltip": "Сколько тиков моб тянет до отдыха. 0 выключает усталость. 20 тиков — секунда.",
   "createdraft.configuration.draft.rest_duration_ticks": "Тики отдыха",
   "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Сколько тиков нет силы и висит Замедление I. Приручённый фантом садится, если это умеет мод.",
-  "entity.createdraft.shaft_hitch": "Узел на валу"
+  "entity.createdraft.shaft_hitch": "Узел на валу",
+  "createdraft.cruise.on": "Теперь маунт идёт сам",
+  "createdraft.cruise.off": "Маунт снова слушается вас"
 }

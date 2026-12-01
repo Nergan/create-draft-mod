@@ -122,9 +122,10 @@ class DraftForceTest {
         val back = ShaftDrive.orbitOffset(3.0, 0.0, -1)
         assertTrue(back.second < 0.0)
         assertTrue(ShaftDrive.commandedRpm(3.0, 0.14, -1) < 0.0)
-        assertEquals(0.0, ShaftDrive.orbitRpm(3.0, 0.0, 0.0, 0.0, 1))
-        assertTrue(ShaftDrive.orbitRpm(3.0, 0.0, 0.02, 0.0, -1) < 0.0)
-        assertEquals(12.732395, ShaftDrive.orbitRpm(3.0, 0.0, 0.0, 0.2, -1), 1.0e-4)
+        assertEquals(0.0, ShaftDrive.angleRpm(0.0, 0.0))
+        assertEquals(9.5493, ShaftDrive.angleRpm(0.0, 0.05), 1.0e-3)
+        assertTrue(ShaftDrive.angleRpm(0.05, 0.0) < 0.0)
+        assertEquals(0.0, ShaftDrive.angleRpm(0.0, 2.0))
     }
 
     @Test

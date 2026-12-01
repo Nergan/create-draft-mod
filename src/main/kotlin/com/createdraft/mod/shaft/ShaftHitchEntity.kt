@@ -20,13 +20,12 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * Невидимая точка поводка на валу или шестерне. Ванильный узел садится только
- * на забор, поэтому свой узел нужен, чтобы поводок держался на блоке Create.
+ * Узел поводка на валу или шестерне. Ванильный узел садится только на забор,
+ * поэтому свой узел нужен, чтобы поводок держался на блоке Create и был виден.
  */
 class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : Entity(type, level) {
     init {
         noPhysics = true
-        isInvisible = true
         isInvulnerable = true
         setSilent(true)
     }
@@ -54,18 +53,17 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         for (mob in leashed()) {
             val walker = mob as? Mob
             if (walker != null) ShaftOrbit.ensureGoal(walker)
-            val offset = mob.position().subtract(position())
-            val motion = mob.deltaMovement
+            val previous = atan2(mob.zo - z, mob.xo - x)
+            val current = atan2(mob.z - z, mob.x - x)
+            val previousRadius = hypot(mob.xo - x, mob.zo - z)
+            val currentRadius = hypot(mob.x - x, mob.z - z)
+            if (previousRadius > 0.4 && currentRadius > 0.4) rpm += ShaftDrive.angleRpm(previous, current)
             val direction = ModAttachments.getOrCreate(mob).orbitSign
-            rpm += ShaftDrive.orbitRpm(offset.x, offset.z, motion.x, motion.z, direction)
             if (walker != null && walker.controllingPassenger == null) trail(level as ServerLevel, walker, direction)
         }
         rpm = rpm.coerceIn(-ShaftDrive.MAX_RPM, ShaftDrive.MAX_RPM)
-        val before = ShaftTargets.rpm(level.dimension().location(), pos)
-        ShaftTargets.set(level, pos, rpm)
-        val after = ShaftTargets.rpm(level.dimension().location(), pos)
         val blockEntity = level.getBlockEntity(pos)
-        if (blockEntity != null) CreateKinetics.push(blockEntity, rpm.toFloat(), before != after)
+        if (blockEntity != null) CreateKinetics.sync(level, pos, blockEntity, rpm)
     }
 
     /** Снимает поводки и возвращает предмет. Сам узел не удаляет. */
@@ -93,7 +91,7 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
             val key = BuiltInRegistries.BLOCK.getKey(state.block)
             if (ShaftTargets.isDriveBlock(key.namespace, key.path)) {
                 val blockEntity = level.getBlockEntity(pos)
-                if (blockEntity != null) CreateKinetics.stop(blockEntity, send = true)
+                if (blockEntity != null) CreateKinetics.release(blockEntity)
             }
         }
         discard()

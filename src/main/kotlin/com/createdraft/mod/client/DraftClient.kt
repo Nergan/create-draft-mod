@@ -4,10 +4,17 @@ import com.createdraft.mod.cruise.CruisePayload
 import com.createdraft.mod.cruise.VanillaMounts
 import com.createdraft.mod.shaft.ModContent
 import com.createdraft.mod.shaft.ShaftHitchEntity
+import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
+import net.minecraft.client.model.LeashKnotModel
+import net.minecraft.client.model.geom.ModelLayers
+import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
+import net.minecraft.client.renderer.texture.OverlayTexture
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.entity.Leashable
 import net.neoforged.bus.api.IEventBus
 import net.neoforged.fml.ModContainer
 import net.neoforged.neoforge.client.event.ClientTickEvent
@@ -19,11 +26,15 @@ import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.network.PacketDistributor
 
 object DraftClient {
-    private const val DOUBLE_TAP_MS = 400L
+    private const val DOUBLE_TAP_TICKS = 7
+    private var clientTick = 0
     private var forwardWasDown = false
-    private var lastForwardTap = 0L
+    private var otherWasDown = false
+    private var cruiseArmed = false
+    private var lastForwardTap = Int.MIN_VALUE / 2
     private var stickyForward = false
     private var announcedVehicle = Int.MIN_VALUE
+    private var lastLeashed = false
 
     fun init(modBus: IEventBus, container: ModContainer) {
         container.registerExtensionPoint(
@@ -37,42 +48,69 @@ object DraftClient {
     }
 
     private fun onClientTick(event: ClientTickEvent.Post) {
+        clientTick++
         val minecraft = Minecraft.getInstance()
         val player = minecraft.player ?: return
+        val options = minecraft.options
         val vehicle = player.vehicle
-        val riding = vehicle != null && VanillaMounts.isVanillaMount(vehicle)
-        if (vehicle != null && riding && stickyForward && vehicle.id != announcedVehicle) {
+        val riding = vehicle != null && VanillaMounts.canSteer(vehicle)
+        if (!riding) {
+            if (stickyForward && !lastLeashed) show(false)
+            stickyForward = false
+            cruiseArmed = false
+            announcedVehicle = Int.MIN_VALUE
+            forwardWasDown = options.keyUp.isDown
+            return
+        }
+        lastLeashed = vehicle is Leashable && vehicle.isLeashed
+        if (stickyForward && vehicle.id != announcedVehicle) {
             announcedVehicle = vehicle.id
             PacketDistributor.sendToServer(CruisePayload(true))
         }
-        if (!riding) announcedVehicle = Int.MIN_VALUE
-        val down = minecraft.options.keyUp.isDown
-        val pressed = down && !forwardWasDown
-        forwardWasDown = down
-        if (!riding) return
-        if (minecraft.options.keyDown.isDown && stickyForward) {
-            setSticky(false)
-            return
+        val forward = options.keyUp.isDown
+        val pressedForward = forward && !forwardWasDown
+        forwardWasDown = forward
+        val other = options.keyDown.isDown || options.keyLeft.isDown || options.keyRight.isDown ||
+            options.keyJump.isDown || options.keyShift.isDown
+        val pressedOther = other && !otherWasDown
+        otherWasDown = other
+        if (stickyForward) {
+            if (pressedOther || (cruiseArmed && pressedForward)) {
+                setSticky(false)
+                lastForwardTap = clientTick
+                return
+            }
+            if (!forward) cruiseArmed = true
         }
-        if (!pressed) return
-        val now = System.currentTimeMillis()
-        if (now - lastForwardTap <= DOUBLE_TAP_MS) {
-            setSticky(!stickyForward)
-            lastForwardTap = 0L
+        if (!pressedForward || stickyForward) return
+        if (clientTick - lastForwardTap <= DOUBLE_TAP_TICKS) {
+            setSticky(true)
+            lastForwardTap = Int.MIN_VALUE / 2
         } else {
-            lastForwardTap = now
+            lastForwardTap = clientTick
         }
     }
 
     private fun onMovement(event: MovementInputUpdateEvent) {
-        if (!stickyForward || event.entity.vehicle == null) return
+        val vehicle = event.entity.vehicle ?: return
+        if (!stickyForward || !VanillaMounts.canSteer(vehicle)) return
         event.input.up = true
         if (event.input.forwardImpulse < 1.0f) event.input.forwardImpulse = 1.0f
     }
 
     private fun setSticky(active: Boolean) {
+        if (stickyForward == active) return
         stickyForward = active
+        cruiseArmed = false
+        if (active) announcedVehicle = Minecraft.getInstance().player?.vehicle?.id ?: announcedVehicle
         PacketDistributor.sendToServer(CruisePayload(active))
+        show(active)
+    }
+
+    private fun show(active: Boolean) {
+        val player = Minecraft.getInstance().player ?: return
+        val key = if (active) "createdraft.cruise.on" else "createdraft.cruise.off"
+        player.displayClientMessage(Component.translatable(key), true)
     }
 
     private fun renderers(event: EntityRenderersEvent.RegisterRenderers) {
@@ -81,11 +119,31 @@ object DraftClient {
 }
 
 private class ShaftHitchRenderer(context: EntityRendererProvider.Context) : EntityRenderer<ShaftHitchEntity>(context) {
+    private val model = LeashKnotModel<ShaftHitchEntity>(context.bakeLayer(ModelLayers.LEASH_KNOT))
+
     init {
         shadowRadius = 0f
     }
 
-    override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation {
-        return ResourceLocation.withDefaultNamespace("textures/misc/white.png")
+    override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation = KNOT
+
+    override fun render(
+        entity: ShaftHitchEntity,
+        yaw: Float,
+        partialTick: Float,
+        pose: PoseStack,
+        buffer: MultiBufferSource,
+        light: Int,
+    ) {
+        pose.pushPose()
+        pose.scale(-1.0f, -1.0f, 1.0f)
+        model.setupAnim(entity, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f)
+        model.renderToBuffer(pose, buffer.getBuffer(model.renderType(KNOT)), light, OverlayTexture.NO_OVERLAY)
+        pose.popPose()
+        super.render(entity, yaw, partialTick, pose, buffer, light)
+    }
+
+    companion object {
+        private val KNOT: ResourceLocation = ResourceLocation.withDefaultNamespace("textures/entity/lead_knot.png")
     }
 }

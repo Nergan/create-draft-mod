@@ -26,7 +26,7 @@ class CruisePayload(val active: Boolean) : CustomPacketPayload {
             context.enqueueWork {
                 val player = context.player()
                 val mount = player.vehicle as? PathfinderMob ?: return@enqueueWork
-                if (!VanillaMounts.isVanillaMount(mount)) return@enqueueWork
+                if (!VanillaMounts.canSteer(mount)) return@enqueueWork
                 val state = ModAttachments.getOrCreate(mount)
                 state.cruise = payload.active
                 if (!payload.active) return@enqueueWork

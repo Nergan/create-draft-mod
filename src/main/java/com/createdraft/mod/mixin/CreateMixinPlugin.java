@@ -20,6 +20,7 @@ public class CreateMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith("LeashSpanMixin")) return true;
         try {
             Class.forName(
                     "com.simibubi.create.content.kinetics.base.KineticBlockEntity",

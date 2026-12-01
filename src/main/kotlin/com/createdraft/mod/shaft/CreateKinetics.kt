@@ -2,8 +2,12 @@ package com.createdraft.mod.shaft
 
 import com.createdraft.mod.CreateDraftMod
 import com.createdraft.mod.logic.ShaftDrive
+import net.minecraft.core.BlockPos
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.neoforged.fml.ModList
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Вал Create обнуляет скорость, если сам её не вырабатывает. Миксин сообщает
@@ -13,52 +17,89 @@ object CreateKinetics {
     fun loaded(): Boolean = ModList.get().isLoaded("create")
 
     /**
-     * Снимает блок с сети. Пакет уходит только если блок остаётся в мире:
-     * пакет после слома заставляет клиент Create снова нарисовать шестерню.
+     * Сообщает валу обороты так же, как это делает генератор Create:
+     * скорость записывается один раз и раздаётся сети через attachKinetics.
+     * Повтор каждого тика не копится и не крутит соседей в старую сторону.
+     * Пакет уходит только пока блок ещё стоит. Пакет по воздуху оставляет фантом.
      */
-    fun stop(blockEntity: BlockEntity, send: Boolean) {
-        if (!loaded()) return
+    fun sync(level: Level, pos: BlockPos, blockEntity: BlockEntity, rpm: Double) {
+        if (!loaded() || blockEntity.isRemoved) return
+        if (level.getBlockState(pos).isAir) return
+        val want = if (!rpm.isFinite() || abs(rpm) < 1.0) 0f else rpm.roundToInt().toFloat()
+            .coerceIn(-ShaftDrive.MAX_RPM.toFloat(), ShaftDrive.MAX_RPM.toFloat())
+        val previous = ShaftTargets.applied(level, pos)
+        if (previous == want || (previous == null && want == 0f)) return
+        if (want == 0f) {
+            ShaftTargets.clear(level, pos)
+            release(blockEntity)
+            return
+        }
+        if (previous == null && foreignSource(blockEntity)) return
+        ShaftTargets.set(level, pos, want.toDouble())
+        try {
+            if (previous == null || previous == 0f) start(blockEntity, want) else retarget(blockEntity, want)
+            sendIfPresent(blockEntity)
+        } catch (error: ReflectiveOperationException) {
+            CreateDraftMod.LOGGER.debug("Create shaft drive skipped: {}", error.toString())
+        }
+    }
+
+    /** Снимает блок с сети, только если он ещё стоит. */
+    fun release(blockEntity: BlockEntity) {
+        if (!loaded() || blockEntity.isRemoved) return
+        val level = blockEntity.level ?: return
+        if (level.getBlockState(blockEntity.blockPos).isAir) return
         try {
             call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), 0f)
             call(blockEntity, "detachKinetics", emptyArray())
-            if (send) call(blockEntity, "sendData", emptyArray())
+            call(blockEntity, "setNetwork", arrayOf(java.lang.Long::class.java), null)
+            sendIfPresent(blockEntity)
         } catch (error: ReflectiveOperationException) {
             CreateDraftMod.LOGGER.debug("Create shaft release skipped: {}", error.toString())
         }
     }
 
-    fun push(blockEntity: BlockEntity, rpm: Float, send: Boolean) {
-        if (!loaded()) return
-        try {
-            call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), rpm)
-            if (rpm == 0f) {
-                call(blockEntity, "detachKinetics", emptyArray())
-                if (send) call(blockEntity, "sendData", emptyArray())
-                return
+    private fun start(blockEntity: BlockEntity, rpm: Float) {
+        call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), rpm)
+        call(
+            blockEntity,
+            "setNetwork",
+            arrayOf(java.lang.Long::class.java),
+            java.lang.Long.valueOf(blockEntity.blockPos.asLong()),
+        )
+        call(blockEntity, "attachKinetics", emptyArray())
+    }
+
+    private fun retarget(blockEntity: BlockEntity, rpm: Float) {
+        call(blockEntity, "detachKinetics", emptyArray())
+        call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), rpm)
+        call(blockEntity, "attachKinetics", emptyArray())
+    }
+
+    private fun sendIfPresent(blockEntity: BlockEntity) {
+        val level = blockEntity.level ?: return
+        val state = level.getBlockState(blockEntity.blockPos)
+        if (state.isAir || !state.hasBlockEntity()) return
+        call(blockEntity, "sendData", emptyArray())
+    }
+
+    /** Чужая машина уже крутит этот блок. Моб её не перехватывает и не ломает. */
+    private fun foreignSource(blockEntity: BlockEntity): Boolean {
+        val source = sourcePos(blockEntity) ?: return false
+        return source != blockEntity.blockPos
+    }
+
+    private fun sourcePos(blockEntity: BlockEntity): BlockPos? {
+        var current: Class<*>? = blockEntity.javaClass
+        while (current != null) {
+            val field = current.declaredFields.firstOrNull { it.name == "source" && it.type == BlockPos::class.java }
+            if (field != null) {
+                field.isAccessible = true
+                return field.get(blockEntity) as? BlockPos
             }
-            val hasNetwork = call(blockEntity, "hasNetwork", emptyArray()) as? Boolean ?: false
-            if (!hasNetwork) {
-                call(
-                    blockEntity,
-                    "setNetwork",
-                    arrayOf(java.lang.Long::class.java),
-                    java.lang.Long.valueOf(blockEntity.blockPos.asLong()),
-                )
-                call(blockEntity, "attachKinetics", emptyArray())
-            }
-            val network = call(blockEntity, "getOrCreateNetwork", emptyArray()) ?: return
-            call(
-                network,
-                "updateCapacityFor",
-                arrayOf(kineticType(blockEntity.javaClass), Float::class.javaPrimitiveType!!),
-                blockEntity,
-                ShaftDrive.STRESS_CAPACITY,
-            )
-            call(network, "updateStress", emptyArray())
-            if (send) call(blockEntity, "sendData", emptyArray())
-        } catch (error: ReflectiveOperationException) {
-            CreateDraftMod.LOGGER.debug("Create shaft drive skipped: {}", error.toString())
+            current = current.superclass
         }
+        return null
     }
 
     private fun call(target: Any, name: String, parameterTypes: Array<Class<*>>, vararg args: Any?): Any? {
@@ -80,14 +121,5 @@ object CreateKinetics {
             current = current.superclass
         }
         return null
-    }
-
-    private fun kineticType(type: Class<*>): Class<*> {
-        var current: Class<*>? = type
-        while (current != null) {
-            if (current.name == "com.simibubi.create.content.kinetics.base.KineticBlockEntity") return current
-            current = current.superclass
-        }
-        return type
     }
 }
