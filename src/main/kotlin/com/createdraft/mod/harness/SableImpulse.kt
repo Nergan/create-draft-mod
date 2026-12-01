@@ -176,6 +176,7 @@ object SableImpulse {
         localDirection: Vec3,
         deltaV: Double,
         liftFraction: Double = 0.0,
+        impulseCap: Double = 80.0,
     ) {
         try {
             if (subLevel.isRemoved || !deltaV.isFinite() || deltaV <= 0.0) return
@@ -195,7 +196,8 @@ object SableImpulse {
                 )
                 if (normal.isFinite() && normal > 1.0e-8 && normal < 2.0) inverse = normal
             }
-            val impulse = (deltaV / inverse).coerceIn(0.0, 80.0)
+            val cap = if (impulseCap.isFinite() && impulseCap > 0.0) impulseCap else 80.0
+            val impulse = (deltaV / inverse).coerceIn(0.0, cap)
             val handle = RigidBodyHandle.of(subLevel) ?: return
             if (!handle.isValid) return
             try {
@@ -208,7 +210,7 @@ object SableImpulse {
                 handle.applyLinearImpulse(Vector3d(unit.x * impulse, unit.y * impulse, unit.z * impulse))
             }
             if (liftFraction > 0.0 && liftFraction.isFinite()) {
-                val support = supportImpulse(subLevel, liftFraction.coerceIn(0.0, 1.0))
+                val support = supportImpulse(subLevel, liftFraction.coerceIn(0.0, 16.0))
                 if (support.lengthSquared() > 1.0e-8) handle.applyLinearImpulse(support)
             }
         } catch (error: Throwable) {

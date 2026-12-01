@@ -161,6 +161,11 @@ class DraftForceTest {
         assertEquals(1.0, DraftForce.liftSupport(0.42, 1.0), 1.0e-9)
         assertEquals(0.5, DraftForce.liftSupport(DraftForce.TENSION_DELTA * 0.5, 1.0), 1.0e-9)
         assertEquals(0.5, DraftForce.liftSupport(DraftForce.TENSION_DELTA, 0.5), 1.0e-9)
+        assertEquals(1.0, DraftForce.pullScale(1.0), 1.0e-9)
+        assertEquals(4.0, DraftForce.pullScale(4.0), 1.0e-9)
+        assertEquals(DraftForce.PULL_SCALE_MAX, DraftForce.pullScale(100.0), 1.0e-9)
+        assertEquals(0.0, DraftForce.pullScale(0.0), 1.0e-9)
+        assertEquals(0.0, DraftForce.pullScale(Double.NaN), 1.0e-9)
     }
 
     @Test

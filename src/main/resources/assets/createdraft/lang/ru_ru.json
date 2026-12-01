@@ -18,6 +18,8 @@
   "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Сколько тиков нет силы и висит Замедление I. Приручённый фантом садится, если это умеет мод.",
   "createdraft.configuration.draft.shaft_speed": "Скорость вращения",
   "createdraft.configuration.draft.shaft_speed.tooltip": "Множитель оборотов от шага моба. 1 — как прошёл. Несколько мобов на одном блоке складываются.",
+  "createdraft.configuration.draft.pull_multiplier": "Множитель тяги",
+  "createdraft.configuration.draft.pull_multiplier.tooltip": "1 — обычная тяга. 2 — вдвое сильнее, и летающий моб удерживает вдвое больший вес. 0 выключает толчок.",
   "entity.createdraft.shaft_hitch": "Узел на валу",
   "createdraft.cruise.on": "Теперь маунт идёт сам",
   "createdraft.cruise.off": "Маунт снова слушается вас",

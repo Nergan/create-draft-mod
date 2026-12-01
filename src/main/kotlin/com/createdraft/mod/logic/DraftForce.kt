@@ -23,6 +23,9 @@ object DraftForce {
     /** At this distance the pull reaches the strength cap. The lead breaks at 10. */
     const val LEASH_FULL = 7.0
     const val TENSION_DELTA = 0.12
+    /** Impulse cap for one lead at pull_multiplier 1. A heavier ship needs a higher multiplier. */
+    const val PULL_IMPULSE_CAP = 80.0
+    const val PULL_SCALE_MAX = 16.0
 
     val DEFAULT_STRENGTH_LINES: List<String> = listOf(
         "minecraft:horse=140",
@@ -169,6 +172,12 @@ object DraftForce {
         val share = upward.coerceIn(0.0, 1.0)
         val taut = (deltaV / TENSION_DELTA).coerceIn(0.0, 1.0)
         return share * taut
+    }
+
+    /** Множитель тяги из конфига. Ноль и мусор выключают толчок, потолок — [PULL_SCALE_MAX]. */
+    fun pullScale(multiplier: Double): Double {
+        if (!multiplier.isFinite() || multiplier <= 0.0) return 0.0
+        return multiplier.coerceIn(0.0, PULL_SCALE_MAX)
     }
 
     fun pullDeltaV(speed: Double, strength: Double): Double? {

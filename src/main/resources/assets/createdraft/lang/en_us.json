@@ -18,6 +18,8 @@
   "createdraft.configuration.draft.rest_duration_ticks.tooltip": "Ticks with no force and Slowness I. A tamed phantom sits if that mod exposes the call.",
   "createdraft.configuration.draft.shaft_speed": "Rotation speed",
   "createdraft.configuration.draft.shaft_speed.tooltip": "Multiplier on the rpm a mob's step gives the shaft. 1 matches the step. Several mobs on one block add together.",
+  "createdraft.configuration.draft.pull_multiplier": "Pull multiplier",
+  "createdraft.configuration.draft.pull_multiplier.tooltip": "1 is the normal pull. 2 pulls twice as hard, and a flying mob can hold twice the weight. 0 stops the pull.",
   "entity.createdraft.shaft_hitch": "Shaft hitch",
   "createdraft.cruise.on": "The mount walks on by itself",
   "createdraft.cruise.off": "The mount listens to you again",

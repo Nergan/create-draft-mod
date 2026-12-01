@@ -26,7 +26,7 @@ import kotlin.math.hypot
 /**
  * Точка поводка. На валу и шестерне она стоит в блоке. На заборе помнит сам блок:
  * сборка уносит забор в плот, а точка остаётся в мире на его текущем месте.
- * Узел поводка рисуется на грани блока со стороны моба, и верёвка кончается там же.
+ * Узел поводка рисуется в центре блока, и верёвка кончается в нём же.
  */
 class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : Entity(type, level) {
     /** Блок забора, к которому привязан поводок. Пусто для вала и шестерни. */
@@ -67,10 +67,14 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         return base.add(holdOffset())
     }
 
-    /** Сдвиг узла и конца верёвки. На заборе узел в центре блока, на механизме — на грани к мобу. */
+    /**
+     * Сдвиг узла и конца верёвки. Оба в одной точке, по центру блока.
+     * Боковой сдвиг к мобу оставлял модельку сбоку от верёвки.
+     * 0.2 по высоте — как у ванильного узла на заборе.
+     */
     fun holdOffset(): Vec3 {
         if (fenceAnchor != null) return Vec3.ZERO
-        return faceTowardMob()
+        return Vec3(0.0, 0.2, 0.0)
     }
 
     /**
@@ -198,35 +202,6 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
     override fun remove(reason: RemovalReason) {
         if (!level().isClientSide && fenceAnchor == null) ShaftTargets.clear(level(), blockPosition())
         super.remove(reason)
-    }
-
-    /**
-     * Конец верёвки на грани, которая смотрит на моба. Сдвиг в плоскости вращения
-     * оставлял узел на боковой грани, когда ось блока смотрела на моба.
-     * Высоту не берём: узел тогда висел над блоком, который стоит на шестерне.
-     */
-    private fun faceTowardMob(): Vec3 {
-        val reach = holdReach()
-        val mob = leashed().minByOrNull { it.distanceToSqr(this) }
-        var dx = if (mob == null) 1.0 else mob.x - x
-        var dz = if (mob == null) 0.0 else mob.z - z
-        val flat = hypot(dx, dz)
-        if (flat < 1.0e-4) {
-            dx = 1.0
-            dz = 0.0
-        } else {
-            dx /= flat
-            dz /= flat
-        }
-        return Vec3(dx * reach, 0.0, dz * reach)
-    }
-
-    private fun holdReach(): Double {
-        val path = BuiltInRegistries.BLOCK.getKey(level().getBlockState(blockPosition()).block).path
-        return when (path) {
-            "large_cogwheel" -> 1.0
-            else -> 0.5
-        }
     }
 
     private fun leashed(): List<LivingEntity> {

@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.TagKey
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.FlyingMob
 import net.minecraft.world.entity.animal.FlyingAnimal
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
@@ -22,7 +23,10 @@ object DraftHarness {
         val link = HarnessFinder.find(entity) ?: return
         val mobWorld = SableImpulse.worldPoint(entity.level(), entity.position())
         val offset = mobWorld.subtract(link.anchor)
-        val flying = entity is FlyingAnimal || entity.isFallFlying
+        // Phantom extends FlyingMob and does not implement FlyingAnimal. That
+        // interface is bees and parrots. A ridden phantom was treated as walking,
+        // so the lead never asked for an upward pull.
+        val flying = entity is FlyingMob || entity is FlyingAnimal || entity.isFallFlying
         val leashY = if (flying) offset.y else 0.0
         val state = ModAttachments.peek(entity)
         val typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).toString()
@@ -83,10 +87,11 @@ object DraftHarness {
                 FatigueEffects.beginRest(item.sample.mob, settings.restDurationTicks)
             }
             if (!fatigue.applyForce) continue
-            val deltaV = DraftForce.tensionDeltaV(item.distance, item.strength) ?: continue
+            val raw = DraftForce.tensionDeltaV(item.distance, item.strength) ?: continue
+            val scale = DraftForce.pullScale(settings.pullMultiplier)
             val upward = if (item.distance > 1.0e-6) item.dy / item.distance else 0.0
-            val lift = if (item.sample.flying) DraftForce.liftSupport(deltaV, upward) else 0.0
-            pulls.add(Pull(item, deltaV, lift))
+            val lift = if (item.sample.flying) DraftForce.liftSupport(raw, upward) * scale else 0.0
+            pulls.add(Pull(item, raw * scale, lift, scale))
         }
         var bestLift = 0.0
         var bestIndex = -1
@@ -104,7 +109,14 @@ object DraftHarness {
                 Vec3(pull.item.dx, pull.item.dy, pull.item.dz),
             )
             val lift = if (index == bestIndex) bestLift else 0.0
-            SableImpulse.applyPull(pull.item.sample.subLevel, pull.item.sample.anchor, local, pull.deltaV, lift)
+            SableImpulse.applyPull(
+                pull.item.sample.subLevel,
+                pull.item.sample.anchor,
+                local,
+                pull.deltaV,
+                lift,
+                DraftForce.PULL_IMPULSE_CAP * pull.scale,
+            )
         }
     }
 
@@ -140,7 +152,7 @@ object DraftHarness {
         return found
     }
 
-    private data class Pull(val item: Prepared, val deltaV: Double, val lift: Double)
+    private data class Pull(val item: Prepared, val deltaV: Double, val lift: Double, val scale: Double)
 
     private data class Prepared(
         val sample: HarnessSample,

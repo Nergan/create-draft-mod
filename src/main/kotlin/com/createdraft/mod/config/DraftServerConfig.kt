@@ -18,6 +18,7 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
     val fatigueIntervalTicks: ModConfigSpec.IntValue
     val restDurationTicks: ModConfigSpec.IntValue
     val shaftSpeed: ModConfigSpec.DoubleValue
+    val pullMultiplier: ModConfigSpec.DoubleValue
 
     init {
         builder.push("draft")
@@ -86,6 +87,14 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
             )
             .translation("createdraft.configuration.draft.shaft_speed")
             .defineInRange("shaft_speed", 1.0, 0.0, 4.0)
+        pullMultiplier = builder
+            .comment(
+                "Множитель тяги поводка. 1 — как в формуле. 2 — вдвое сильнее и летающий моб держит вдвое больший вес.",
+                "Тяжёлая конструкция аэронавтики почти не едет и не поднимается, пока это число не вырастет.",
+                "0 выключает толчок. Выше 16 не берётся.",
+            )
+            .translation("createdraft.configuration.draft.pull_multiplier")
+            .defineInRange("pull_multiplier", 1.0, 0.0, 16.0)
         builder.pop()
     }
 
@@ -115,6 +124,7 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
                 fatigueIntervalTicks = cfg.fatigueIntervalTicks.get(),
                 restDurationTicks = cfg.restDurationTicks.get(),
                 shaftSpeed = cfg.shaftSpeed.get(),
+                pullMultiplier = cfg.pullMultiplier.get(),
             )
         }
 
@@ -143,6 +153,7 @@ data class DraftSettings(
     val fatigueIntervalTicks: Int,
     val restDurationTicks: Int,
     val shaftSpeed: Double,
+    val pullMultiplier: Double,
 ) {
     companion object {
         val DISABLED = DraftSettings(
@@ -155,6 +166,7 @@ data class DraftSettings(
             fatigueIntervalTicks = 0,
             restDurationTicks = 1,
             shaftSpeed = 1.0,
+            pullMultiplier = 1.0,
         )
     }
 }
