@@ -15,7 +15,7 @@ object ModContent {
         EntityType.Builder.of(::ShaftHitchEntity, MobCategory.MISC)
             .sized(0.2f, 0.2f)
             .clientTrackingRange(10)
-            .updateInterval(10)
+            .updateInterval(1)
             .build("shaft_hitch")
     }
 }

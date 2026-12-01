@@ -7,7 +7,11 @@
   "mixins": [
     "ShaftSpeedMixin",
     "KineticGhostMixin",
-    "LeashSpanMixin"
+    "LeashSpanMixin",
+    "AssemblyLeashMixin"
+  ],
+  "client": [
+    "GhostVisualMixin"
   ],
   "injectors": {
     "defaultRequire": 1

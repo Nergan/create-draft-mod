@@ -3,8 +3,8 @@ package com.createdraft.mod.loader
 import com.createdraft.mod.cruise.DraftCruise
 import com.createdraft.mod.harness.DraftHarness
 import com.createdraft.mod.harness.HarnessHold
+import com.createdraft.mod.harness.FenceFollow
 import com.createdraft.mod.harness.KnotCleanup
-import com.createdraft.mod.harness.KnotRelay
 import com.createdraft.mod.shaft.ShaftHitchEntity
 import com.createdraft.mod.shaft.ShaftLeash
 import com.createdraft.mod.shaft.ShaftOrbit
@@ -54,7 +54,7 @@ object DraftEvents {
 
     private fun onEntityTickPre(event: EntityTickEvent.Pre) {
         val knot = event.entity as? LeashFenceKnotEntity ?: return
-        KnotRelay.relay(knot)
+        FenceFollow.adopt(knot)
     }
 
     private fun onEntityTick(event: EntityTickEvent.Post) {
@@ -79,6 +79,7 @@ object DraftEvents {
 
     private fun onShaft(event: PlayerInteractEvent.RightClickBlock) {
         ShaftLeash.onBlockClick(event)
+        ShaftLeash.onFenceClick(event)
     }
 
     private fun onSneak(event: PlayerInteractEvent.EntityInteract) {

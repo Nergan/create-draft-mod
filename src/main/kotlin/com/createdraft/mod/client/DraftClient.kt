@@ -4,14 +4,9 @@ import com.createdraft.mod.cruise.CruisePayload
 import com.createdraft.mod.cruise.VanillaMounts
 import com.createdraft.mod.shaft.ModContent
 import com.createdraft.mod.shaft.ShaftHitchEntity
-import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
-import net.minecraft.client.model.LeashKnotModel
-import net.minecraft.client.model.geom.ModelLayers
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Leashable
@@ -119,31 +114,11 @@ object DraftClient {
 }
 
 private class ShaftHitchRenderer(context: EntityRendererProvider.Context) : EntityRenderer<ShaftHitchEntity>(context) {
-    private val model = LeashKnotModel<ShaftHitchEntity>(context.bakeLayer(ModelLayers.LEASH_KNOT))
-
     init {
         shadowRadius = 0f
     }
 
-    override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation = KNOT
-
-    override fun render(
-        entity: ShaftHitchEntity,
-        yaw: Float,
-        partialTick: Float,
-        pose: PoseStack,
-        buffer: MultiBufferSource,
-        light: Int,
-    ) {
-        pose.pushPose()
-        pose.scale(-1.0f, -1.0f, 1.0f)
-        model.setupAnim(entity, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f)
-        model.renderToBuffer(pose, buffer.getBuffer(model.renderType(KNOT)), light, OverlayTexture.NO_OVERLAY)
-        pose.popPose()
-        super.render(entity, yaw, partialTick, pose, buffer, light)
-    }
-
-    companion object {
-        private val KNOT: ResourceLocation = ResourceLocation.withDefaultNamespace("textures/entity/lead_knot.png")
+    override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation {
+        return ResourceLocation.withDefaultNamespace("textures/misc/white.png")
     }
 }

@@ -65,6 +65,18 @@ object ShaftDrive {
         return cos(next) * ring to sin(next) * ring
     }
 
+    /**
+     * A step the mob can actually walk: about 1.35 blocks ahead on the ring.
+     * A shorter target sits inside the mob, and the movement controller treats it as already there.
+     */
+    fun orbitAim(offsetX: Double, offsetZ: Double, direction: Int): Pair<Double, Double> {
+        val radiusNow = hypot(offsetX, offsetZ)
+        val angle = if (radiusNow < 0.2 || !offsetX.isFinite() || !offsetZ.isFinite()) 0.0 else atan2(offsetZ, offsetX)
+        val sign = if (direction < 0) -1.0 else 1.0
+        val next = (if (angle.isFinite()) angle else 0.0) + sign * (1.35 / ORBIT_RADIUS)
+        return cos(next) * ORBIT_RADIUS to sin(next) * ORBIT_RADIUS
+    }
+
     /** Точка окружности в плоскости вала. Угол ноль — это +X. */
     fun ringPoint(angle: Double, radius: Double = ORBIT_RADIUS): Pair<Double, Double> {
         val ring = if (radius.isFinite()) radius.coerceIn(MIN_RADIUS, 5.0) else ORBIT_RADIUS

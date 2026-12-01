@@ -26,12 +26,11 @@ class ShaftOrbitGoal(private val mob: Mob) : Goal() {
         val hitch = hitch() ?: return
         val state = ModAttachments.getOrCreate(mob)
         val offset = mob.position().subtract(hitch.position())
-        val radiusNow = kotlin.math.hypot(offset.x, offset.z)
-        val lead = if (kotlin.math.abs(radiusNow - ShaftDrive.ORBIT_RADIUS) > 0.45) 0.1 else ShaftDrive.ORBIT_LEAD
-        val (x, z) = ShaftDrive.orbitOffset(offset.x, offset.z, state.orbitSign, lead = lead)
+        val (x, z) = ShaftDrive.orbitAim(offset.x, offset.z, state.orbitSign)
         val destX = hitch.x + x
         val destZ = hitch.z + z
-        mob.navigation.moveTo(destX, mob.y, destZ, 1.0)
+        mob.navigation.stop()
+        mob.moveControl.setWantedPosition(destX, mob.y, destZ, 1.0)
         mob.lookControl.setLookAt(destX, mob.eyeY, destZ)
     }
 

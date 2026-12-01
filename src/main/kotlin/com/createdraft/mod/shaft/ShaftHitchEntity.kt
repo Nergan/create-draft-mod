@@ -16,32 +16,96 @@ import net.minecraft.world.entity.Mob
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
- * Узел поводка на валу или шестерне. Ванильный узел садится только на забор,
- * поэтому свой узел нужен, чтобы поводок держался на блоке Create и был виден.
+ * Точка поводка. На валу и шестерне она стоит в блоке. На заборе помнит сам блок:
+ * сборка уносит забор в плот, а точка остаётся в мире на его текущем месте.
+ * Модель узла не рисуется: верёвка заканчивается на грани блока.
  */
 class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : Entity(type, level) {
+    /** Блок забора, к которому привязан поводок. Пусто для вала и шестерни. */
+    var fenceAnchor: BlockPos? = null
+    private var absentFenceTicks = 0
+
     init {
         noPhysics = true
+        isInvisible = true
         isInvulnerable = true
         setSilent(true)
     }
 
     override fun defineSynchedData(builder: SynchedEntityData.Builder) = Unit
 
-    override fun readAdditionalSaveData(tag: CompoundTag) = Unit
+    override fun readAdditionalSaveData(tag: CompoundTag) {
+        if (!tag.contains("FenceX")) return
+        fenceAnchor = BlockPos(tag.getInt("FenceX"), tag.getInt("FenceY"), tag.getInt("FenceZ"))
+        com.createdraft.mod.harness.FenceFollow.track(this)
+    }
 
-    override fun addAdditionalSaveData(tag: CompoundTag) = Unit
+    override fun addAdditionalSaveData(tag: CompoundTag) {
+        val anchor = fenceAnchor ?: return
+        tag.putInt("FenceX", anchor.x)
+        tag.putInt("FenceY", anchor.y)
+        tag.putInt("FenceZ", anchor.z)
+    }
 
     override fun isPickable(): Boolean = false
+
+    override fun getRopeHoldPosition(partial: Float): Vec3 = faceTowardMob()
+
+    /**
+     * Корабль, на заборе которого висит этот поводок.
+     * Вал в обычном мире корабль не тянет.
+     */
+    fun ship(): dev.ryanhcode.sable.sublevel.ServerSubLevel? {
+        val anchor = fenceAnchor ?: return null
+        val level = level() as? ServerLevel ?: return null
+        return try {
+            val container = dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer.getContainer(level) ?: return null
+            if (!container.inBounds(anchor)) return null
+            val sub = container.getPlot(net.minecraft.world.level.ChunkPos(anchor))?.subLevel
+                as? dev.ryanhcode.sable.sublevel.ServerSubLevel
+            if (sub != null && !sub.isRemoved) sub else null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Ставит точку в мировую позицию забора. Пока блока не видно, позицию не трогает:
+     * сборка на один момент убирает блок, и рвать поводок в этот момент нельзя.
+     */
+    fun snapToAnchor() {
+        val anchor = fenceAnchor ?: return
+        val level = level() as? ServerLevel ?: return
+        if (isRemoved) return
+        val world = com.createdraft.mod.harness.FenceFollow.worldCenter(level, anchor) ?: return
+        absentFenceTicks = 0
+        setPos(world.x, world.y, world.z)
+    }
 
     override fun tick() {
         super.tick()
         val level = level()
         if (level.isClientSide) return
+        if (fenceAnchor != null) {
+            com.createdraft.mod.harness.FenceFollow.track(this)
+            val anchor = fenceAnchor ?: return
+            val world = com.createdraft.mod.harness.FenceFollow.worldCenter(level as ServerLevel, anchor)
+            if (world == null) {
+                absentFenceTicks++
+                if (absentFenceTicks > 10) removeFromWorld(touchKinetics = false)
+                return
+            }
+            absentFenceTicks = 0
+            setPos(world.x, world.y, world.z)
+            return
+        }
         val pos = blockPosition()
         val state = level.getBlockState(pos)
         val key = BuiltInRegistries.BLOCK.getKey(state.block)
@@ -85,7 +149,7 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         unleash()
         val pos = blockPosition()
         val level = level()
-        ShaftTargets.clear(level, pos)
+        if (fenceAnchor == null) ShaftTargets.clear(level, pos)
         if (touchKinetics) {
             val state = level.getBlockState(pos)
             val key = BuiltInRegistries.BLOCK.getKey(state.block)
@@ -98,8 +162,27 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
     }
 
     override fun remove(reason: RemovalReason) {
-        if (!level().isClientSide) ShaftTargets.clear(level(), blockPosition())
+        if (!level().isClientSide && fenceAnchor == null) ShaftTargets.clear(level(), blockPosition())
         super.remove(reason)
+    }
+
+    /** Конец верёвки на грани блока, а не в его текстуре. */
+    private fun faceTowardMob(): Vec3 {
+        val mob = leashed().minByOrNull { it.distanceToSqr(this) }
+        if (mob == null) return position().add(0.55, 0.0, 0.0)
+        val dx = mob.x - x
+        val dy = mob.y + mob.bbHeight * 0.4 - y
+        val dz = mob.z - z
+        val length = sqrt(dx * dx + dy * dy + dz * dz)
+        if (length < 1.0e-4) return position()
+        val ux = dx / length
+        val uy = dy / length
+        val uz = dz / length
+        val tx = if (abs(ux) < 1.0e-6) 1.0e9 else 0.55 / abs(ux)
+        val ty = if (abs(uy) < 1.0e-6) 1.0e9 else 0.55 / abs(uy)
+        val tz = if (abs(uz) < 1.0e-6) 1.0e9 else 0.55 / abs(uz)
+        val scale = min(tx, min(ty, tz))
+        return Vec3(x + ux * scale, y + uy * scale, z + uz * scale)
     }
 
     private fun leashed(): List<LivingEntity> {
@@ -123,6 +206,17 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         fun find(level: Level, pos: BlockPos): ShaftHitchEntity? {
             return level.getEntitiesOfClass(ShaftHitchEntity::class.java, AABB(pos)) { it.blockPosition() == pos }
                 .firstOrNull()
+        }
+
+        fun placeFence(level: Level, pos: BlockPos): ShaftHitchEntity {
+            val existing = com.createdraft.mod.harness.FenceFollow.find(level, pos)
+            if (existing != null) return existing
+            val hitch = ShaftHitchEntity(ModContent.SHAFT_HITCH.get(), level)
+            hitch.fenceAnchor = pos
+            hitch.setPos(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5)
+            level.addFreshEntity(hitch)
+            com.createdraft.mod.harness.FenceFollow.track(hitch)
+            return hitch
         }
 
         fun place(level: Level, anchor: Vec3): ShaftHitchEntity {

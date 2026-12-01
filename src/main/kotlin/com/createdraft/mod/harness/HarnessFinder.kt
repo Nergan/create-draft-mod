@@ -24,7 +24,12 @@ object HarnessFinder {
         if (mob.level().isClientSide) return null
         if (mob !is Leashable) return null
         val holder = mob.leashHolder ?: return null
-        if (!holder.isAlive || holder is LivingEntity || holder is ShaftHitchEntity) return null
+        if (!holder.isAlive || holder is LivingEntity) return null
+        if (holder is ShaftHitchEntity) {
+            holder.snapToAnchor()
+            val subLevel = holder.ship() ?: return null
+            return HarnessLink(subLevel, holder.position())
+        }
         val level = holder.level()
         if (level.isClientSide) return null
         val onFence = holder is LeashFenceKnotEntity || level.getBlockState(holder.blockPosition()).`is`(BlockTags.FENCES)

@@ -1,6 +1,8 @@
 package com.createdraft.mod.shaft
 
+import com.createdraft.mod.harness.FenceFollow
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.tags.BlockTags
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Leashable
@@ -34,5 +36,21 @@ object ShaftLeash {
         for (mob in mobs) {
             (mob as Leashable).setLeashedTo(anchor, true)
         }
+    }
+
+    /** Пустая рука по забору снимает поводок. Рука с поводком отдаётся ванили, узел мы забираем следом. */
+    fun onFenceClick(event: PlayerInteractEvent.RightClickBlock) {
+        if (event.isCanceled || event.level.isClientSide || event.hand != InteractionHand.MAIN_HAND) return
+        if (!event.level.getBlockState(event.pos).`is`(BlockTags.FENCES)) return
+        val player = event.entity
+        val leading = event.level.getEntitiesOfClass(LivingEntity::class.java, player.boundingBox.inflate(10.0)) {
+            it is Leashable && it.leashHolder == player
+        }
+        if (leading.isNotEmpty() || event.itemStack.`is`(Items.LEAD)) return
+        val hitch = FenceFollow.find(event.level, event.pos) ?: return
+        if (!hitch.unleash()) return
+        hitch.removeFromWorld(touchKinetics = false)
+        event.isCanceled = true
+        event.cancellationResult = InteractionResult.SUCCESS
     }
 }
