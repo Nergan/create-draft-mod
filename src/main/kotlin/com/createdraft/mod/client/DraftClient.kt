@@ -26,6 +26,10 @@ object DraftClient {
 }
 
 private class ShaftHitchRenderer(context: EntityRendererProvider.Context) : EntityRenderer<ShaftHitchEntity>(context) {
+    init {
+        shadowRadius = 0f
+    }
+
     override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation {
         return ResourceLocation.withDefaultNamespace("textures/misc/white.png")
     }

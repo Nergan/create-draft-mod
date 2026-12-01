@@ -17,12 +17,19 @@ object ShaftLeash {
         val mobs = event.level.getEntitiesOfClass(LivingEntity::class.java, player.boundingBox.inflate(10.0)) {
             it is Leashable && it.leashHolder == player
         }
-        if (mobs.isEmpty()) return
+        val hitch = ShaftHitchEntity.find(event.level, event.pos)
+        if (mobs.isEmpty()) {
+            if (hitch == null || !hitch.unleash()) return
+            hitch.removeFromWorld(send = true)
+            event.isCanceled = true
+            event.cancellationResult = InteractionResult.SUCCESS
+            return
+        }
         event.isCanceled = true
         event.cancellationResult = InteractionResult.SUCCESS
-        val hitch = ShaftHitchEntity.place(event.level, Vec3.atCenterOf(event.pos))
+        val anchor = hitch ?: ShaftHitchEntity.place(event.level, Vec3.atCenterOf(event.pos))
         for (mob in mobs) {
-            (mob as Leashable).setLeashedTo(hitch, true)
+            (mob as Leashable).setLeashedTo(anchor, true)
         }
     }
 }

@@ -9,6 +9,8 @@ class DraftState {
     var cruise: Boolean = false
     var cruiseX: Double = 0.0
     var cruiseZ: Double = 1.0
+    /** +1 turns the shaft the positive way. -1 reverses it. */
+    var orbitSign: Int = 1
 
     fun save(): CompoundTag {
         val tag = CompoundTag()
@@ -17,6 +19,7 @@ class DraftState {
         tag.putBoolean("cruise", cruise)
         tag.putDouble("cx", cruiseX)
         tag.putDouble("cz", cruiseZ)
+        tag.putInt("orbit", if (orbitSign < 0) -1 else 1)
         return tag
     }
 
@@ -28,6 +31,7 @@ class DraftState {
             state.cruise = tag.getBoolean("cruise")
             state.cruiseX = tag.getDouble("cx")
             state.cruiseZ = tag.getDouble("cz")
+            state.orbitSign = if (tag.getInt("orbit") < 0) -1 else 1
             return state
         }
     }

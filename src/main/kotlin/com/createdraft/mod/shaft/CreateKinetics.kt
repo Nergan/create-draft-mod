@@ -12,12 +12,28 @@ import net.neoforged.fml.ModList
 object CreateKinetics {
     fun loaded(): Boolean = ModList.get().isLoaded("create")
 
-    fun push(blockEntity: BlockEntity, rpm: Float) {
+    /**
+     * Снимает блок с сети. Пакет уходит только если блок остаётся в мире:
+     * пакет после слома заставляет клиент Create снова нарисовать шестерню.
+     */
+    fun stop(blockEntity: BlockEntity, send: Boolean) {
+        if (!loaded()) return
+        try {
+            call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), 0f)
+            call(blockEntity, "detachKinetics", emptyArray())
+            if (send) call(blockEntity, "sendData", emptyArray())
+        } catch (error: ReflectiveOperationException) {
+            CreateDraftMod.LOGGER.debug("Create shaft release skipped: {}", error.toString())
+        }
+    }
+
+    fun push(blockEntity: BlockEntity, rpm: Float, send: Boolean) {
         if (!loaded()) return
         try {
             call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), rpm)
             if (rpm == 0f) {
                 call(blockEntity, "detachKinetics", emptyArray())
+                if (send) call(blockEntity, "sendData", emptyArray())
                 return
             }
             val hasNetwork = call(blockEntity, "hasNetwork", emptyArray()) as? Boolean ?: false
@@ -39,7 +55,7 @@ object CreateKinetics {
                 ShaftDrive.STRESS_CAPACITY,
             )
             call(network, "updateStress", emptyArray())
-            call(blockEntity, "sendData", emptyArray())
+            if (send) call(blockEntity, "sendData", emptyArray())
         } catch (error: ReflectiveOperationException) {
             CreateDraftMod.LOGGER.debug("Create shaft drive skipped: {}", error.toString())
         }

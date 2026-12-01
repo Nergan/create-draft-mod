@@ -91,12 +91,31 @@ class DraftForceTest {
     }
 
     @Test
+    fun aStepPullsALittleAndAJumpPullsNothing() {
+        assertNull(DraftForce.pullDeltaV(0.01, 140.0))
+        assertNull(DraftForce.pullDeltaV(4.0, 140.0))
+        assertNull(DraftForce.pullDeltaV(0.2, 0.0))
+        assertEquals(0.03, DraftForce.pullDeltaV(0.2, 40.0)!!, 1.0e-9)
+        assertEquals(0.105, DraftForce.pullDeltaV(0.3, 140.0)!!, 1.0e-9)
+        assertEquals(0.015, DraftForce.pullDeltaV(0.1, 40.0)!!, 1.0e-9)
+    }
+
+    @Test
     fun walkingAroundAShaftMakesRpm() {
         val rpm = ShaftDrive.rpm(3.0, 0.0, 0.0, 0.2)
         assertEquals(12.732395, rpm, 1.0e-4)
         assertEquals(0.0, ShaftDrive.rpm(0.2, 0.0, 0.0, 0.2))
         assertEquals(0.0, ShaftDrive.rpm(3.0, 0.0, 0.0, 0.0))
         assertTrue(ShaftDrive.rpm(0.0, 3.0, 0.2, 0.0) < 0.0)
+        val ahead = ShaftDrive.orbitOffset(3.0, 0.0, 1)
+        assertTrue(ahead.second > 0.0)
+        assertEquals(3.0, kotlin.math.hypot(ahead.first, ahead.second), 1.0e-9)
+        val back = ShaftDrive.orbitOffset(3.0, 0.0, -1)
+        assertTrue(back.second < 0.0)
+        assertTrue(ShaftDrive.commandedRpm(3.0, 0.14, -1) < 0.0)
+        assertEquals(0.0, ShaftDrive.orbitRpm(3.0, 0.0, 0.0, 0.0, 1))
+        assertTrue(ShaftDrive.orbitRpm(3.0, 0.0, 0.02, 0.0, -1) < 0.0)
+        assertEquals(12.732395, ShaftDrive.orbitRpm(3.0, 0.0, 0.0, 0.2, -1), 1.0e-4)
     }
 
     @Test

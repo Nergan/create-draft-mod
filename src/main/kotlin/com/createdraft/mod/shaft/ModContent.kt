@@ -13,7 +13,7 @@ object ModContent {
 
     val SHAFT_HITCH: Supplier<EntityType<ShaftHitchEntity>> = ENTITIES.register("shaft_hitch") { ->
         EntityType.Builder.of(::ShaftHitchEntity, MobCategory.MISC)
-            .sized(0.5f, 0.5f)
+            .sized(0.2f, 0.2f)
             .clientTrackingRange(10)
             .updateInterval(10)
             .build("shaft_hitch")

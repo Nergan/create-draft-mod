@@ -10,6 +10,14 @@ import kotlin.math.sqrt
 object DraftForce {
     const val MIN_SPEED = 1.0e-4
     const val CRUISE_MOTION = 0.02
+    /** Slower than this is noise from a standing mob, not a pull. */
+    const val PULL_MIN_SPEED = 0.05
+    /** Faster than this is a teleport or a packet jump, not a step. */
+    const val PULL_MAX_SPEED = 1.5
+    const val PULL_WALK = 0.2
+    const val PULL_REFERENCE = 40.0
+    /** Blocks per tick a strength of [PULL_REFERENCE] may add to the contraption. */
+    const val PULL_DELTA_V = 0.03
 
     val DEFAULT_STRENGTH_LINES: List<String> = listOf(
         "minecraft:horse=140",
@@ -125,6 +133,18 @@ object DraftForce {
         displacementY - bodyY,
         displacementZ - bodyZ,
     )
+
+    /**
+     * How many blocks per tick the contraption may gain from this step.
+     * A standing mob and a position jump add nothing. Walking reaches the cap.
+     */
+    fun pullDeltaV(speed: Double, strength: Double): Double? {
+        if (!speed.isFinite() || !strength.isFinite() || strength <= 0.0) return null
+        if (speed < PULL_MIN_SPEED || speed > PULL_MAX_SPEED) return null
+        val effort = (speed / PULL_WALK).coerceIn(0.0, 1.0)
+        val delta = PULL_DELTA_V * (strength / PULL_REFERENCE) * effort
+        return if (delta.isFinite() && delta > 0.0) delta else null
+    }
 
     /**
      * Направление берётся из движения. Длина импульса равна [strength]:

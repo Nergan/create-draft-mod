@@ -77,13 +77,9 @@ object DraftHarness {
                 FatigueEffects.beginRest(item.sample.mob, settings.restDurationTicks)
             }
             if (!fatigue.applyForce) continue
+            val deltaV = DraftForce.pullDeltaV(DraftForce.speed(item.dx, item.dy, item.dz), item.strength) ?: continue
             val local = SableImpulse.toLocalDirection(item.sample.subLevel, Vec3(item.dx, item.dy, item.dz))
-            val impulse = DraftForce.cappedImpulse(local.x, local.y, local.z, item.strength) ?: continue
-            SableImpulse.applyLocalImpulse(
-                item.sample.subLevel,
-                item.sample.anchor,
-                Vec3(impulse.x, impulse.y, impulse.z),
-            )
+            SableImpulse.applyPull(item.sample.subLevel, item.sample.anchor, local, deltaV)
         }
     }
 
@@ -102,7 +98,8 @@ object DraftHarness {
         val strength = base *
             DraftForce.potionScale(sample.strengthAmplifier, sample.slownessAmplifier, settings.potionMultiplier) *
             DraftForce.environmentScale(sample.inWater, settings.waterMultiplier)
-        val moving = DraftForce.speed(relative.x, dy, relative.z) >= DraftForce.MIN_SPEED
+        val step = DraftForce.speed(relative.x, dy, relative.z)
+        val moving = step >= DraftForce.PULL_MIN_SPEED && step <= DraftForce.PULL_MAX_SPEED
         return Prepared(
             sample = sample,
             state = state,
