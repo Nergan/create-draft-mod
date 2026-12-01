@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:lead"
+    },
+    "title": {
+      "translate": "advancements.createdraft.not_black.title"
+    },
+    "description": {
+      "translate": "advancements.createdraft.not_black.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "generated": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

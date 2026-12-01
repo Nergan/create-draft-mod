@@ -67,6 +67,7 @@ object DraftHarness {
             item.strength > 0.0 && item.moving && !(restingMatters && item.restTicks > 0)
         }
         val chosen = DraftForce.selectFirst(eligible.map { it.sample.uuid }, settings.maxMobs)
+        val pulls = ArrayList<Pull>()
         for (item in prepared) {
             val selected = item.sample.uuid in chosen
             val fatigue = DraftForce.tickFatigue(
@@ -83,8 +84,27 @@ object DraftHarness {
             }
             if (!fatigue.applyForce) continue
             val deltaV = DraftForce.tensionDeltaV(item.distance, item.strength) ?: continue
-            val local = SableImpulse.toLocalDirection(item.sample.subLevel, Vec3(item.dx, item.dy, item.dz))
-            SableImpulse.applyPull(item.sample.subLevel, item.sample.anchor, local, deltaV)
+            val upward = if (item.distance > 1.0e-6) item.dy / item.distance else 0.0
+            val lift = if (item.sample.flying) DraftForce.liftSupport(deltaV, upward) else 0.0
+            pulls.add(Pull(item, deltaV, lift))
+        }
+        var bestLift = 0.0
+        var bestIndex = -1
+        for (index in pulls.indices) {
+            val lift = pulls[index].lift
+            if (lift > bestLift) {
+                bestLift = lift
+                bestIndex = index
+            }
+        }
+        for (index in pulls.indices) {
+            val pull = pulls[index]
+            val local = SableImpulse.toLocalDirection(
+                pull.item.sample.subLevel,
+                Vec3(pull.item.dx, pull.item.dy, pull.item.dz),
+            )
+            val lift = if (index == bestIndex) bestLift else 0.0
+            SableImpulse.applyPull(pull.item.sample.subLevel, pull.item.sample.anchor, local, pull.deltaV, lift)
         }
     }
 
@@ -119,6 +139,8 @@ object DraftHarness {
         }
         return found
     }
+
+    private data class Pull(val item: Prepared, val deltaV: Double, val lift: Double)
 
     private data class Prepared(
         val sample: HarnessSample,

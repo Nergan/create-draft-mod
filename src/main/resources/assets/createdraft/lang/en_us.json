@@ -20,5 +20,7 @@
   "createdraft.configuration.draft.shaft_speed.tooltip": "Multiplier on the rpm a mob's step gives the shaft. 1 matches the step. Several mobs on one block add together.",
   "entity.createdraft.shaft_hitch": "Shaft hitch",
   "createdraft.cruise.on": "The mount walks on by itself",
-  "createdraft.cruise.off": "The mount listens to you again"
+  "createdraft.cruise.off": "The mount listens to you again",
+  "advancements.createdraft.not_black.title": "Wait, that one isn't black...",
+  "advancements.createdraft.not_black.description": "Generate rotation with a lead for the first time"
 }

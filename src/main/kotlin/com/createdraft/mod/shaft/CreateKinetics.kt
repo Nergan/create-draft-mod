@@ -23,40 +23,43 @@ object CreateKinetics {
      * Повтор каждого тика не копится и не крутит соседей в старую сторону.
      * Пакет уходит только пока блок ещё стоит. Пакет по воздуху оставляет фантом.
      */
-    fun sync(level: Level, pos: BlockPos, blockEntity: BlockEntity, rpm: Double, crew: Int = 1) {
-        if (!loaded() || blockEntity.isRemoved) return
-        if (level.getBlockState(pos).isAir) return
+    /** True, пока этот поводок реально крутит блок. По этому же признаку выдаётся достижение. */
+    fun sync(level: Level, pos: BlockPos, blockEntity: BlockEntity, rpm: Double, crew: Int = 1): Boolean {
+        if (!loaded() || blockEntity.isRemoved) return false
+        if (level.getBlockState(pos).isAir) return false
         val want = if (!rpm.isFinite() || abs(rpm) < 1.0) 0f else rpm.roundToInt().toFloat()
             .coerceIn(-ShaftDrive.TEAM_CAP.toFloat(), ShaftDrive.TEAM_CAP.toFloat())
         val previous = ShaftTargets.applied(level, pos)
         if (previous == want || (previous == null && want == 0f)) {
             if (want != 0f) refreshCrew(level, pos, blockEntity, want, crew)
-            return
+            return want != 0f
         }
         if (want == 0f) {
             ShaftTargets.clear(level, pos)
             release(blockEntity)
-            return
+            return false
         }
         // Мелкое дрожание не снимает блок с сети. Create ломает блок,
         // когда счётчик мерцания переходит 128 и когда знак скорости меняется.
         if (previous != null && abs(previous - want) < 4f) {
             refreshCrew(level, pos, blockEntity, previous, crew)
-            return
+            return previous != 0f
         }
         if (previous != null && previous != 0f && sign(previous) != sign(want)) {
             ShaftTargets.clear(level, pos)
             release(blockEntity)
-            return
+            return false
         }
-        if (previous == null && foreignSource(blockEntity)) return
+        if (previous == null && foreignSource(blockEntity)) return false
         ShaftTargets.set(level, pos, want.toDouble(), crew.coerceAtLeast(1))
         try {
             if (previous == null || previous == 0f) start(blockEntity, want) else retarget(blockEntity, want)
             sendIfPresent(blockEntity)
         } catch (error: ReflectiveOperationException) {
             CreateDraftMod.LOGGER.debug("Create shaft drive skipped: {}", error.toString())
+            return false
         }
+        return true
     }
 
     /**

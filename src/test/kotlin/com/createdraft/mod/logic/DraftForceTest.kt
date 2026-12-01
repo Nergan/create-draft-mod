@@ -154,6 +154,16 @@ class DraftForceTest {
     }
 
     @Test
+    fun flyingLeadCancelsWeightOnce() {
+        assertEquals(0.0, DraftForce.liftSupport(0.12, 0.0), 1.0e-9)
+        assertEquals(0.0, DraftForce.liftSupport(0.12, -1.0), 1.0e-9)
+        assertEquals(1.0, DraftForce.liftSupport(DraftForce.TENSION_DELTA, 1.0), 1.0e-9)
+        assertEquals(1.0, DraftForce.liftSupport(0.42, 1.0), 1.0e-9)
+        assertEquals(0.5, DraftForce.liftSupport(DraftForce.TENSION_DELTA * 0.5, 1.0), 1.0e-9)
+        assertEquals(0.5, DraftForce.liftSupport(DraftForce.TENSION_DELTA, 0.5), 1.0e-9)
+    }
+
+    @Test
     fun cruisePrefersMotionThenLook() {
         val moving = DraftForce.cruiseDirection(0.0, 3.0, 1.0, 0.0)
         assertEquals(0.0, moving.first, 1.0e-9)

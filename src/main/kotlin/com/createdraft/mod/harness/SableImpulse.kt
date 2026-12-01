@@ -4,6 +4,8 @@ import com.createdraft.mod.CreateDraftMod
 import dev.ryanhcode.sable.Sable
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer
+import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData
+import dev.ryanhcode.sable.sublevel.ClientSubLevel
 import dev.ryanhcode.sable.sublevel.ServerSubLevel
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -136,7 +138,7 @@ object SableImpulse {
             val sub = (level as? ServerSubLevel)?.takeIf { !it.isRemoved }
                 ?: contraptionAt(level, pos)
                 ?: return Vec3.ZERO
-            toLocalDirection(sub, bodyVelocityBlocksPerTick(sub))
+            toLocalDirection(sub, worldVelocityAt(sub, pos))
         } catch (error: Throwable) {
             warn(error)
             Vec3.ZERO
@@ -145,26 +147,36 @@ object SableImpulse {
 
     /**
      * Сдвиг точки блока за клиентский тик, в осях плота.
-     * Скорость тела на клиенте часто нулевая, хотя поза корабля уже едет.
+     * Линейная скорость тела на клиенте часто нулевая: корабль едет интерполированной позой.
+     * Скачок больше двух блоков — телепорт, а не ход, и колесо от него не крутится.
      */
     fun clientLocalDelta(blockEntity: net.minecraft.world.level.block.entity.BlockEntity): Vec3? {
         return try {
-            val sub = Sable.HELPER.getContaining(blockEntity) ?: return null
+            val containing = Sable.HELPER.getContaining(blockEntity)
+            val sub = containing ?: (blockEntity.level as? ClientSubLevel) ?: return null
             if (sub.isRemoved) return null
             val local = Vec3.atCenterOf(blockEntity.blockPos)
-            val world = sub.logicalPose().transformPosition(local)
+            val pose = (sub as? ClientSubLevel)?.renderPose() ?: sub.logicalPose()
+            val world = pose.transformPosition(local)
             val key = (System.identityHashCode(sub).toLong() shl 32) xor (blockEntity.blockPos.asLong() and 0xffffffffL)
             val previous = lastClientPoint.put(key, world)
             if (lastClientPoint.size > 4096) lastClientPoint.clear()
             if (previous == null) return null
-            sub.logicalPose().transformNormalInverse(world.subtract(previous))
+            val delta = pose.transformNormalInverse(world.subtract(previous))
+            if (delta.lengthSqr() > 4.0) null else delta
         } catch (error: Throwable) {
             warn(error)
             null
         }
     }
 
-    fun applyPull(subLevel: ServerSubLevel, worldAnchor: Vec3, localDirection: Vec3, deltaV: Double) {
+    fun applyPull(
+        subLevel: ServerSubLevel,
+        worldAnchor: Vec3,
+        localDirection: Vec3,
+        deltaV: Double,
+        liftFraction: Double = 0.0,
+    ) {
         try {
             if (subLevel.isRemoved || !deltaV.isFinite() || deltaV <= 0.0) return
             val length = localDirection.length()
@@ -195,8 +207,59 @@ object SableImpulse {
             } else {
                 handle.applyLinearImpulse(Vector3d(unit.x * impulse, unit.y * impulse, unit.z * impulse))
             }
+            if (liftFraction > 0.0 && liftFraction.isFinite()) {
+                val support = supportImpulse(subLevel, liftFraction.coerceIn(0.0, 1.0))
+                if (support.lengthSquared() > 1.0e-8) handle.applyLinearImpulse(support)
+            }
         } catch (error: Throwable) {
             warn(error)
+        }
+    }
+
+    /**
+     * Импульс против тяжести за один тик, в локальных осях плота.
+     * Тяга поводка сама по себе меньше веса почти любого корабля, поэтому вверх он не едет.
+     * Эта добавка вес снимает и в потолок тяги не входит: набор высоты остаётся у поводка.
+     */
+    private fun supportImpulse(subLevel: ServerSubLevel, fraction: Double): Vector3d {
+        val inverse = subLevel.massTracker.inverseMass
+        if (!inverse.isFinite() || inverse <= 1.0e-8) return Vector3d()
+        val gravity = try {
+            DimensionPhysicsData.getGravity(subLevel.level)
+        } catch (error: Throwable) {
+            warn(error)
+            Vector3d(0.0, -11.0, 0.0)
+        }
+        if (!gravity.x.isFinite() || !gravity.y.isFinite() || !gravity.z.isFinite()) return Vector3d()
+        val mass = 1.0 / inverse
+        val world = Vec3(-gravity.x, -gravity.y, -gravity.z).scale(mass * fraction / 20.0)
+        val local = toLocalDirection(subLevel, world)
+        return Vector3d(local.x, local.y, local.z)
+    }
+
+    /** Скорость точки блока: ход центра масс плюс вращение вокруг него. Блоки за тик, в мире. */
+    private fun worldVelocityAt(subLevel: ServerSubLevel, pos: BlockPos): Vec3 {
+        val linear = bodyVelocityBlocksPerTick(subLevel)
+        return try {
+            val handle = RigidBodyHandle.of(subLevel) ?: return linear
+            if (!handle.isValid) return linear
+            val spin = handle.getAngularVelocity(Vector3d())
+            if (spin.lengthSquared() < 1.0e-8) return linear
+            val center = subLevel.massTracker.centerOfMass ?: return linear
+            val pose = subLevel.logicalPose()
+            val worldCenter = pose.transformPosition(Vec3(center.x(), center.y(), center.z()))
+            val worldBlock = pose.transformPosition(Vec3.atCenterOf(pos))
+            val offset = Vector3d(
+                worldBlock.x - worldCenter.x,
+                worldBlock.y - worldCenter.y,
+                worldBlock.z - worldCenter.z,
+            )
+            val tangential = Vector3d()
+            spin.cross(offset, tangential)
+            linear.add(tangential.x / 20.0, tangential.y / 20.0, tangential.z / 20.0)
+        } catch (error: Throwable) {
+            warn(error)
+            linear
         }
     }
 

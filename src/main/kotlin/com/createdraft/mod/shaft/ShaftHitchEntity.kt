@@ -4,9 +4,7 @@ import com.createdraft.mod.attach.ModAttachments
 import com.createdraft.mod.config.DraftServerConfig
 import com.createdraft.mod.logic.ShaftDrive
 import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.core.particles.DustParticleOptions
-import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.SynchedEntityData
@@ -24,12 +22,11 @@ import org.joml.Vector3f
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
-import kotlin.math.sqrt
 
 /**
  * Точка поводка. На валу и шестерне она стоит в блоке. На заборе помнит сам блок:
  * сборка уносит забор в плот, а точка остаётся в мире на его текущем месте.
- * Узел поводка рисуется на грани блока, снаружи текстуры механизма.
+ * Узел поводка рисуется на грани блока со стороны моба, и верёвка кончается там же.
  */
 class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : Entity(type, level) {
     /** Блок забора, к которому привязан поводок. Пусто для вала и шестерни. */
@@ -70,7 +67,7 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         return base.add(holdOffset())
     }
 
-    /** Сдвиг узла и конца верёвки. На заборе узел в центре блока, на механизме — на ободе. */
+    /** Сдвиг узла и конца верёвки. На заборе узел в центре блока, на механизме — на грани к мобу. */
     fun holdOffset(): Vec3 {
         if (fenceAnchor != null) return Vec3.ZERO
         return faceTowardMob()
@@ -162,7 +159,9 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         }
         val rpm = ShaftDrive.teamRpm(parts, DraftServerConfig.snapshot().shaftSpeed)
         val blockEntity = level.getBlockEntity(pos)
-        if (blockEntity != null) CreateKinetics.sync(level, pos, blockEntity, rpm, mobs.size)
+        if (blockEntity != null && CreateKinetics.sync(level, pos, blockEntity, rpm, mobs.size)) {
+            DraftAdvancements.grant(level as ServerLevel, pos, mobs)
+        }
     }
 
     /** Снимает поводки и возвращает предмет. Сам узел не удаляет. */
@@ -202,45 +201,31 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
     }
 
     /**
-     * Конец верёвки на ободе, в плоскости вращения. Сдвиг к груди моба поднимал
-     * узел над блоком, который стоит на шестерне.
+     * Конец верёвки на грани, которая смотрит на моба. Сдвиг в плоскости вращения
+     * оставлял узел на боковой грани, когда ось блока смотрела на моба.
+     * Высоту не берём: узел тогда висел над блоком, который стоит на шестерне.
      */
     private fun faceTowardMob(): Vec3 {
         val reach = holdReach()
-        val axis = rotationAxis()
         val mob = leashed().minByOrNull { it.distanceToSqr(this) }
         var dx = if (mob == null) 1.0 else mob.x - x
-        var dy = if (mob == null) 0.0 else mob.y + mob.bbHeight * 0.5 - y
         var dz = if (mob == null) 0.0 else mob.z - z
-        when (axis) {
-            Direction.Axis.X -> dx = 0.0
-            Direction.Axis.Y -> dy = 0.0
-            Direction.Axis.Z -> dz = 0.0
+        val flat = hypot(dx, dz)
+        if (flat < 1.0e-4) {
+            dx = 1.0
+            dz = 0.0
+        } else {
+            dx /= flat
+            dz /= flat
         }
-        val length = sqrt(dx * dx + dy * dy + dz * dz)
-        if (length < 1.0e-4) {
-            return when (axis) {
-                Direction.Axis.X -> Vec3(0.0, 0.0, reach)
-                Direction.Axis.Z -> Vec3(reach, 0.0, 0.0)
-                else -> Vec3(reach, 0.0, 0.0)
-            }
-        }
-        return Vec3(dx / length * reach, dy / length * reach, dz / length * reach)
-    }
-
-    private fun rotationAxis(): Direction.Axis {
-        val state = level().getBlockState(blockPosition())
-        if (state.hasProperty(BlockStateProperties.AXIS)) return state.getValue(BlockStateProperties.AXIS)
-        if (state.hasProperty(BlockStateProperties.FACING)) return state.getValue(BlockStateProperties.FACING).axis
-        return Direction.Axis.Y
+        return Vec3(dx * reach, 0.0, dz * reach)
     }
 
     private fun holdReach(): Double {
         val path = BuiltInRegistries.BLOCK.getKey(level().getBlockState(blockPosition()).block).path
         return when (path) {
             "large_cogwheel" -> 1.0
-            "cogwheel" -> 0.5
-            else -> 0.375
+            else -> 0.5
         }
     }
 

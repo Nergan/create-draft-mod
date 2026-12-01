@@ -157,6 +157,20 @@ object DraftForce {
         return if (delta.isFinite() && delta > 0.0) delta else null
     }
 
+    /**
+     * Доля веса конструкции, которую снимает натянутый поводок вверх.
+     * Сила [PULL_REFERENCE] на полном натяжении и строго вверх снимает вес целиком.
+     * Более сильный моб вес второй раз не отменяет: набор высоты остаётся в [tensionDeltaV].
+     * [upward] — доля направления поводка, которая смотрит вверх, от 0 до 1.
+     */
+    fun liftSupport(deltaV: Double, upward: Double): Double {
+        if (!deltaV.isFinite() || deltaV <= 0.0) return 0.0
+        if (!upward.isFinite() || upward <= 0.0) return 0.0
+        val share = upward.coerceIn(0.0, 1.0)
+        val taut = (deltaV / TENSION_DELTA).coerceIn(0.0, 1.0)
+        return share * taut
+    }
+
     fun pullDeltaV(speed: Double, strength: Double): Double? {
         if (!speed.isFinite() || !strength.isFinite() || strength <= 0.0) return null
         if (speed < PULL_MIN_SPEED || speed > PULL_MAX_SPEED) return null
