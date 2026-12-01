@@ -4,9 +4,14 @@ import com.createdraft.mod.cruise.CruisePayload
 import com.createdraft.mod.cruise.VanillaMounts
 import com.createdraft.mod.shaft.ModContent
 import com.createdraft.mod.shaft.ShaftHitchEntity
+import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
+import net.minecraft.client.model.LeashKnotModel
+import net.minecraft.client.model.geom.ModelLayers
+import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
+import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Leashable
@@ -114,11 +119,33 @@ object DraftClient {
 }
 
 private class ShaftHitchRenderer(context: EntityRendererProvider.Context) : EntityRenderer<ShaftHitchEntity>(context) {
+    private val knot = LeashKnotModel<ShaftHitchEntity>(context.bakeLayer(ModelLayers.LEASH_KNOT))
+
     init {
         shadowRadius = 0f
     }
 
-    override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation {
-        return ResourceLocation.withDefaultNamespace("textures/misc/white.png")
+    override fun render(
+        entity: ShaftHitchEntity,
+        entityYaw: Float,
+        partialTick: Float,
+        poseStack: PoseStack,
+        buffer: MultiBufferSource,
+        packedLight: Int,
+    ) {
+        val offset = entity.holdOffset()
+        poseStack.pushPose()
+        poseStack.translate(offset.x, offset.y, offset.z)
+        poseStack.scale(-1.0f, -1.0f, 1.0f)
+        val consumer = buffer.getBuffer(knot.renderType(KNOT_TEXTURE))
+        knot.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, -1)
+        poseStack.popPose()
+        super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight)
+    }
+
+    override fun getTextureLocation(entity: ShaftHitchEntity): ResourceLocation = KNOT_TEXTURE
+
+    companion object {
+        private val KNOT_TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/lead_knot.png")
     }
 }

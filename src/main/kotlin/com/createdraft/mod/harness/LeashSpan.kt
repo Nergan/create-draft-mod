@@ -15,7 +15,18 @@ object LeashSpan {
     fun redirect(entity: Entity): Boolean {
         if (entity.level().isClientSide || entity !is Leashable) return false
         val holder = entity.leashHolder ?: return false
-        if (holder is com.createdraft.mod.shaft.ShaftHitchEntity) holder.snapToAnchor()
+        if (holder is com.createdraft.mod.shaft.ShaftHitchEntity) {
+            holder.snapToAnchor()
+            if (holder.ship() != null) {
+                if (!entity.isAlive || !holder.isAlive || holder.level() != entity.level()) return true
+                val mobWorld = SableImpulse.worldPoint(entity.level(), entity.position())
+                val holdWorld = SableImpulse.worldPoint(holder.level(), holder.position())
+                val projected = mobWorld.distanceTo(holdWorld)
+                // Ваниль на шести блоках дёргает моба к узлу, а на десяти рвёт поводок.
+                // Корабль ещё разгоняется, поэтому поводок держим дальше и без рывка.
+                return !projected.isFinite() || projected <= 32.0
+            }
+        }
         if (!entity.isAlive || !holder.isAlive || holder.level() != entity.level()) return false
         val mobWorld = SableImpulse.worldPoint(entity.level(), entity.position())
         val holdWorld = SableImpulse.worldPoint(holder.level(), holder.position())

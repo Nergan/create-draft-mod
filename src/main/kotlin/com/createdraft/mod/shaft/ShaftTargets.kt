@@ -13,20 +13,23 @@ import java.util.concurrent.ConcurrentHashMap
 object ShaftTargets {
     private val speeds = ConcurrentHashMap<String, Float>()
     private val applied = ConcurrentHashMap<String, Float>()
+    private val crews = ConcurrentHashMap<String, Int>()
 
     fun key(level: Level, pos: BlockPos): String {
         val dimension = level.dimension().location()
         return "$dimension ${pos.asLong()}"
     }
 
-    fun set(level: Level, pos: BlockPos, rpm: Double) {
+    fun set(level: Level, pos: BlockPos, rpm: Double, crew: Int = 1) {
         val id = key(level, pos)
         if (rpm == 0.0) {
             speeds.remove(id)
             applied.remove(id)
+            crews.remove(id)
         } else {
             speeds[id] = rpm.toFloat()
             applied[id] = rpm.toFloat()
+            crews[id] = crew.coerceAtLeast(1)
         }
     }
 
@@ -36,9 +39,13 @@ object ShaftTargets {
         val id = key(level, pos)
         speeds.remove(id)
         applied.remove(id)
+        crews.remove(id)
     }
 
     fun rpm(dimension: ResourceLocation, pos: BlockPos): Float? = speeds["$dimension ${pos.asLong()}"]
+
+    /** How many mobs are turning this block. Each one adds stress capacity. */
+    fun crew(dimension: ResourceLocation, pos: BlockPos): Int = crews["$dimension ${pos.asLong()}"] ?: 1
 
     fun isDriveBlock(namespace: String, path: String): Boolean {
         return namespace == "create" && path in ShaftDrive.BLOCKS

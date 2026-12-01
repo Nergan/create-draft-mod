@@ -140,6 +140,11 @@ class DraftForceTest {
         assertEquals(-12.0, ShaftDrive.driveRpm(12.7, -1), 1.0e-6)
         assertEquals(0.0, ShaftDrive.driveRpm(0.4, 1), 1.0e-6)
         assertEquals(ShaftDrive.WALK_RPM, ShaftDrive.driveRpm(80.0, 1), 1.0e-6)
+        assertEquals(24.0, ShaftDrive.teamRpm(listOf(12.0, 12.0), 1.0), 1.0e-6)
+        assertEquals(24.0, ShaftDrive.teamRpm(listOf(12.0), 2.0), 1.0e-6)
+        assertEquals(0.0, ShaftDrive.teamRpm(emptyList(), 1.0), 1.0e-6)
+        assertEquals(0.0, ShaftDrive.teamRpm(listOf(12.0), 0.0), 1.0e-6)
+        assertEquals(ShaftDrive.TEAM_CAP, ShaftDrive.teamRpm(listOf(40.0, 40.0), 2.0), 1.0e-6)
     }
 
     @Test

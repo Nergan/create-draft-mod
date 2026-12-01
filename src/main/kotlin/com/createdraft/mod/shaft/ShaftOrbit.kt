@@ -7,44 +7,69 @@ import net.minecraft.world.entity.Leashable
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.ai.goal.Goal
 import net.minecraft.world.entity.player.Player
+import kotlin.math.hypot
 import java.util.EnumSet
 
 /**
- * A leashed mob that can walk circles the shaft. The goal only aims;
- * the hitch turns that motion into RPM.
+ * A leashed mob that can walk circles the shaft. Movement looks along the
+ * tangent. The hitch turns the actual steps into RPM.
  */
 class ShaftOrbitGoal(private val mob: Mob) : Goal() {
     init {
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK))
     }
 
-    override fun canUse(): Boolean = hitch() != null && mob.controllingPassenger == null
+    override fun canUse(): Boolean = kineticHitch(mob) != null && mob.controllingPassenger == null
 
     override fun canContinueToUse(): Boolean = canUse()
 
+    override fun stop() {
+        mob.navigation.stop()
+    }
+
     override fun tick() {
-        val hitch = hitch() ?: return
-        val state = ModAttachments.getOrCreate(mob)
-        val offset = mob.position().subtract(hitch.position())
-        val (x, z) = ShaftDrive.orbitStep(offset.x, offset.z, state.orbitSign)
-        val destX = hitch.x + x
-        val destZ = hitch.z + z
-        val yaw = ShaftDrive.facingYaw(offset.x, offset.z, state.orbitSign).toFloat()
+        val hitch = kineticHitch(mob) ?: return
+        val offsetX = mob.x - hitch.x
+        val offsetZ = mob.z - hitch.z
+        val radius = hypot(offsetX, offsetZ)
+        if (radius < 0.2) return
+        val sign = ModAttachments.getOrCreate(mob).orbitSign
+        val direction = if (sign < 0) -1.0 else 1.0
+        val tx = -offsetZ / radius * direction
+        val tz = offsetX / radius * direction
+        val radial = (ShaftDrive.ORBIT_RADIUS - radius).coerceIn(-0.35, 0.35)
+        val pace = if (crowded(hitch, tx, tz)) 0.62 else 1.0
+        val yaw = ShaftDrive.facingYaw(offsetX, offsetZ, sign).toFloat()
+        val destX = mob.x + tx * 4.0 + offsetX / radius * radial
+        val destZ = mob.z + tz * 4.0 + offsetZ / radius * radial
         mob.yRot = yaw
         mob.yBodyRot = yaw
         mob.yHeadRot = yaw
         mob.navigation.stop()
-        mob.moveControl.setWantedPosition(destX, mob.y, destZ, 1.0)
-        mob.lookControl.setLookAt(mob.x + (x - offset.x), mob.eyeY, mob.z + (z - offset.z))
+        mob.moveControl.setWantedPosition(destX, mob.y, destZ, pace)
+        mob.lookControl.setLookAt(destX, mob.eyeY, destZ)
     }
 
-    private fun hitch(): ShaftHitchEntity? {
-        if (mob.level().isClientSide || !mob.isAlive) return null
-        val holder = (mob as? Leashable)?.leashHolder ?: return null
-        val hitch = holder as? ShaftHitchEntity ?: return null
-        if (hitch.fenceAnchor != null) return null
-        return hitch
+    /** The mob behind a neighbour slows a little, so they spread instead of shoving. */
+    private fun crowded(hitch: ShaftHitchEntity, tx: Double, tz: Double): Boolean {
+        val box = mob.boundingBox.inflate(1.15)
+        val others = mob.level().getEntitiesOfClass(Mob::class.java, box) { other ->
+            other !== mob && other is Leashable && other.leashHolder == hitch
+        }
+        return others.any { other ->
+            val dx = other.x - mob.x
+            val dz = other.z - mob.z
+            dx * tx + dz * tz > 0.15
+        }
     }
+}
+
+private fun kineticHitch(mob: Mob): ShaftHitchEntity? {
+    if (mob.level().isClientSide || !mob.isAlive) return null
+    val holder = (mob as? Leashable)?.leashHolder ?: return null
+    val hitch = holder as? ShaftHitchEntity ?: return null
+    if (hitch.fenceAnchor != null) return null
+    return hitch
 }
 
 object ShaftOrbit {

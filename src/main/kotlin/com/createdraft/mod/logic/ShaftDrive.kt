@@ -21,6 +21,8 @@ object ShaftDrive {
     const val MAX_RPM = 256.0
     /** A walking mob stays in this band. Above it Create can break the block. */
     const val WALK_RPM = 32.0
+    /** Several mobs add together, but a gear on top of this must stay under Create's limit. */
+    const val TEAM_CAP = 96.0
     /** Network updates only when the stepped value changes. */
     const val RPM_STEP = 2.0
     const val STOPPED = 1.0e-4
@@ -123,6 +125,21 @@ object ShaftDrive {
         if (stepped < 1.0) return 0.0
         val sign = if (direction < 0) -1.0 else 1.0
         return sign * stepped.coerceAtMost(WALK_RPM)
+    }
+
+    /**
+     * Several mobs on one block add their steps, then [scale] from the config.
+     * The cap grows with the crew, so two mobs spin the block faster than one,
+     * and it still stays under the speed that makes Create break the block.
+     */
+    fun teamRpm(parts: List<Double>, scale: Double): Double {
+        if (parts.isEmpty()) return 0.0
+        val factor = if (scale.isFinite()) scale.coerceIn(0.0, 8.0) else 1.0
+        if (factor == 0.0) return 0.0
+        var sum = 0.0
+        for (part in parts) if (part.isFinite()) sum += part
+        val cap = (WALK_RPM * parts.size * factor).coerceAtMost(TEAM_CAP)
+        return (sum * factor).coerceIn(-cap, cap)
     }
 
     /** Точка окружности в плоскости вала. Угол ноль — это +X. */

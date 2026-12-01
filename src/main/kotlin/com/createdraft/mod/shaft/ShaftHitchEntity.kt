@@ -1,9 +1,10 @@
 package com.createdraft.mod.shaft
 
 import com.createdraft.mod.attach.ModAttachments
+import com.createdraft.mod.config.DraftServerConfig
 import com.createdraft.mod.logic.ShaftDrive
 import net.minecraft.core.BlockPos
-import net.minecraft.core.particles.ParticleTypes
+import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.SynchedEntityData
@@ -15,17 +16,18 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
+import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
+import org.joml.Vector3f
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
  * Точка поводка. На валу и шестерне она стоит в блоке. На заборе помнит сам блок:
  * сборка уносит забор в плот, а точка остаётся в мире на его текущем месте.
- * Модель узла не рисуется: верёвка заканчивается на грани блока.
+ * Узел поводка рисуется на грани блока, снаружи текстуры механизма.
  */
 class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : Entity(type, level) {
     /** Блок забора, к которому привязан поводок. Пусто для вала и шестерни. */
@@ -34,7 +36,8 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
 
     init {
         noPhysics = true
-        isInvisible = true
+        noCulling = true
+        isInvisible = false
         isInvulnerable = true
         setSilent(true)
     }
@@ -56,7 +59,17 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
 
     override fun isPickable(): Boolean = false
 
-    override fun getRopeHoldPosition(partial: Float): Vec3 = faceTowardMob()
+    override fun getRopeHoldPosition(partial: Float): Vec3 {
+        val base = Vec3(
+            Mth.lerp(partial.toDouble(), xo, x),
+            Mth.lerp(partial.toDouble(), yo, y),
+            Mth.lerp(partial.toDouble(), zo, z),
+        )
+        return base.add(holdOffset())
+    }
+
+    /** Сдвиг узла и конца верёвки от центра блока к ближайшему мобу. */
+    fun holdOffset(): Vec3 = faceTowardMob()
 
     /**
      * Корабль, на заборе которого висит этот поводок.
@@ -120,8 +133,9 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
             removeFromWorld(touchKinetics = false)
             return
         }
-        var rpm = 0.0
-        for (mob in leashed()) {
+        val parts = ArrayList<Double>()
+        val mobs = leashed()
+        for (mob in mobs) {
             val walker = mob as? Mob
             if (walker != null) ShaftOrbit.ensureGoal(walker)
             val previous = atan2(mob.zo - z, mob.xo - x)
@@ -134,12 +148,12 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
                 0.0
             }
             val direction = ModAttachments.getOrCreate(mob).orbitSign
-            rpm += ShaftDrive.driveRpm(abs(measured), direction)
+            parts.add(ShaftDrive.driveRpm(abs(measured), direction))
             if (walker != null && walker.controllingPassenger == null) trail(level as ServerLevel, walker, direction)
         }
-        rpm = rpm.coerceIn(-ShaftDrive.WALK_RPM, ShaftDrive.WALK_RPM)
+        val rpm = ShaftDrive.teamRpm(parts, DraftServerConfig.snapshot().shaftSpeed)
         val blockEntity = level.getBlockEntity(pos)
-        if (blockEntity != null) CreateKinetics.sync(level, pos, blockEntity, rpm)
+        if (blockEntity != null) CreateKinetics.sync(level, pos, blockEntity, rpm, mobs.size)
     }
 
     /** Снимает поводки и возвращает предмет. Сам узел не удаляет. */
@@ -178,23 +192,22 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         super.remove(reason)
     }
 
-    /** Конец верёвки на грани блока, а не в его текстуре. */
+    /** Конец верёвки на грани блока, снаружи модели, а не в текстуре. */
     private fun faceTowardMob(): Vec3 {
+        val reach = holdReach()
         val mob = leashed().minByOrNull { it.distanceToSqr(this) }
-        if (mob == null) return position().add(0.55, 0.0, 0.0)
+        if (mob == null) return Vec3(reach, 0.15, 0.0)
         val dx = mob.x - x
         val dy = mob.y + mob.bbHeight * 0.4 - y
         val dz = mob.z - z
         val length = sqrt(dx * dx + dy * dy + dz * dz)
-        if (length < 1.0e-4) return position()
-        val ux = dx / length
-        val uy = dy / length
-        val uz = dz / length
-        val tx = if (abs(ux) < 1.0e-6) 1.0e9 else 0.55 / abs(ux)
-        val ty = if (abs(uy) < 1.0e-6) 1.0e9 else 0.55 / abs(uy)
-        val tz = if (abs(uz) < 1.0e-6) 1.0e9 else 0.55 / abs(uz)
-        val scale = min(tx, min(ty, tz))
-        return Vec3(x + ux * scale, y + uy * scale, z + uz * scale)
+        if (length < 1.0e-4) return Vec3(reach, 0.15, 0.0)
+        return Vec3(dx / length * reach, dy / length * reach, dz / length * reach)
+    }
+
+    private fun holdReach(): Double {
+        val path = BuiltInRegistries.BLOCK.getKey(level().getBlockState(blockPosition()).block).path
+        return if (path == "large_cogwheel") 1.45 else 0.85
     }
 
     private fun leashed(): List<LivingEntity> {
@@ -203,18 +216,21 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
     }
 
     private fun trail(level: ServerLevel, mob: Mob, direction: Int) {
-        if (tickCount % 2 != 0) return
+        if (tickCount % 3 != 0) return
         val offset = mob.position().subtract(position())
         var angle = atan2(offset.z, offset.x)
         if (!angle.isFinite() || hypot(offset.x, offset.z) < 0.2) angle = 0.0
-        val step = if (direction < 0) -0.35 else 0.35
-        for (index in 0..6) {
+        val step = if (direction < 0) -0.45 else 0.45
+        val dust = DustParticleOptions(TRAIL_COLOR, 0.45f)
+        for (index in 0..4) {
             val (x, z) = ShaftDrive.ringPoint(angle + step * index)
-            level.sendParticles(ParticleTypes.END_ROD, this.x + x, this.y - 0.15, this.z + z, 1, 0.0, 0.0, 0.0, 0.0)
+            level.sendParticles(dust, this.x + x, this.y - 0.2, this.z + z, 1, 0.0, 0.0, 0.0, 0.0)
         }
     }
 
     companion object {
+        private val TRAIL_COLOR = Vector3f(0.82f, 0.9f, 0.78f)
+
         fun find(level: Level, pos: BlockPos): ShaftHitchEntity? {
             return level.getEntitiesOfClass(ShaftHitchEntity::class.java, AABB(pos)) { it.blockPosition() == pos }
                 .firstOrNull()

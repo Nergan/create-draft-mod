@@ -25,7 +25,9 @@ public class ShaftSpeedMixin {
 
     @Inject(method = "calculateAddedStressCapacity", at = @At("HEAD"), cancellable = true, remap = false)
     private void createdraft$capacity(CallbackInfoReturnable<Float> callback) {
-        if (createdraft$rpm() != null) callback.setReturnValue(ShaftDrive.STRESS_CAPACITY);
+        if (createdraft$rpm() != null) {
+            callback.setReturnValue(ShaftDrive.STRESS_CAPACITY * createdraft$crew());
+        }
     }
 
     private Float createdraft$rpm() {
@@ -35,5 +37,12 @@ public class ShaftSpeedMixin {
         BlockPos pos = self.getBlockPos();
         ResourceLocation dimension = level.dimension().location();
         return ShaftTargets.INSTANCE.rpm(dimension, pos);
+    }
+
+    private int createdraft$crew() {
+        BlockEntity self = (BlockEntity) (Object) this;
+        Level level = self.getLevel();
+        if (level == null) return 1;
+        return ShaftTargets.INSTANCE.crew(level.dimension().location(), self.getBlockPos());
     }
 }

@@ -17,6 +17,7 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
     val maxMobs: ModConfigSpec.IntValue
     val fatigueIntervalTicks: ModConfigSpec.IntValue
     val restDurationTicks: ModConfigSpec.IntValue
+    val shaftSpeed: ModConfigSpec.DoubleValue
 
     init {
         builder.push("draft")
@@ -77,6 +78,14 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
             )
             .translation("createdraft.configuration.draft.rest_duration_ticks")
             .defineInRange("rest_duration_ticks", 200, 1, 72000)
+        shaftSpeed = builder
+            .comment(
+                "Множитель оборотов, которые моб отдаёт валу или шестерне.",
+                "1 — как прошёл шаг. 2 — вдвое быстрее при том же шаге. 0 — блок не крутится.",
+                "Несколько мобов на одном блоке складывают шаги, и этот множитель применяется к сумме.",
+            )
+            .translation("createdraft.configuration.draft.shaft_speed")
+            .defineInRange("shaft_speed", 1.0, 0.0, 4.0)
         builder.pop()
     }
 
@@ -105,6 +114,7 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
                 maxMobs = cfg.maxMobs.get(),
                 fatigueIntervalTicks = cfg.fatigueIntervalTicks.get(),
                 restDurationTicks = cfg.restDurationTicks.get(),
+                shaftSpeed = cfg.shaftSpeed.get(),
             )
         }
 
@@ -132,6 +142,7 @@ data class DraftSettings(
     val maxMobs: Int,
     val fatigueIntervalTicks: Int,
     val restDurationTicks: Int,
+    val shaftSpeed: Double,
 ) {
     companion object {
         val DISABLED = DraftSettings(
@@ -143,6 +154,7 @@ data class DraftSettings(
             maxMobs = 0,
             fatigueIntervalTicks = 0,
             restDurationTicks = 1,
+            shaftSpeed = 1.0,
         )
     }
 }

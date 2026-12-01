@@ -23,13 +23,16 @@ object CreateKinetics {
      * Повтор каждого тика не копится и не крутит соседей в старую сторону.
      * Пакет уходит только пока блок ещё стоит. Пакет по воздуху оставляет фантом.
      */
-    fun sync(level: Level, pos: BlockPos, blockEntity: BlockEntity, rpm: Double) {
+    fun sync(level: Level, pos: BlockPos, blockEntity: BlockEntity, rpm: Double, crew: Int = 1) {
         if (!loaded() || blockEntity.isRemoved) return
         if (level.getBlockState(pos).isAir) return
         val want = if (!rpm.isFinite() || abs(rpm) < 1.0) 0f else rpm.roundToInt().toFloat()
-            .coerceIn(-ShaftDrive.WALK_RPM.toFloat(), ShaftDrive.WALK_RPM.toFloat())
+            .coerceIn(-ShaftDrive.TEAM_CAP.toFloat(), ShaftDrive.TEAM_CAP.toFloat())
         val previous = ShaftTargets.applied(level, pos)
-        if (previous == want || (previous == null && want == 0f)) return
+        if (previous == want || (previous == null && want == 0f)) {
+            if (want != 0f) refreshCrew(level, pos, blockEntity, want, crew)
+            return
+        }
         if (want == 0f) {
             ShaftTargets.clear(level, pos)
             release(blockEntity)
@@ -37,14 +40,17 @@ object CreateKinetics {
         }
         // Мелкое дрожание не снимает блок с сети. Create ломает блок,
         // когда счётчик мерцания переходит 128 и когда знак скорости меняется.
-        if (previous != null && abs(previous - want) < 4f) return
+        if (previous != null && abs(previous - want) < 4f) {
+            refreshCrew(level, pos, blockEntity, previous, crew)
+            return
+        }
         if (previous != null && previous != 0f && sign(previous) != sign(want)) {
             ShaftTargets.clear(level, pos)
             release(blockEntity)
             return
         }
         if (previous == null && foreignSource(blockEntity)) return
-        ShaftTargets.set(level, pos, want.toDouble())
+        ShaftTargets.set(level, pos, want.toDouble(), crew.coerceAtLeast(1))
         try {
             if (previous == null || previous == 0f) start(blockEntity, want) else retarget(blockEntity, want)
             sendIfPresent(blockEntity)
@@ -89,6 +95,14 @@ object CreateKinetics {
         grantCapacity(blockEntity)
     }
 
+    /** Число мобов меняет ёмкость, даже если обороты на этом тике те же. */
+    private fun refreshCrew(level: Level, pos: BlockPos, blockEntity: BlockEntity, rpm: Float, crew: Int) {
+        val next = crew.coerceAtLeast(1)
+        if (ShaftTargets.crew(level.dimension().location(), pos) == next) return
+        ShaftTargets.set(level, pos, rpm.toDouble(), next)
+        grantCapacity(blockEntity)
+    }
+
     /** The stored capacity is SU per rpm. The network multiplies it by the generated speed. */
     private fun grantCapacity(blockEntity: BlockEntity) {
         try {
@@ -98,11 +112,16 @@ object CreateKinetics {
                 "updateCapacityFor",
                 arrayOf(kineticClass(blockEntity), Float::class.javaPrimitiveType!!),
                 blockEntity,
-                ShaftDrive.STRESS_CAPACITY,
+                ShaftDrive.STRESS_CAPACITY * crewOf(blockEntity),
             )
         } catch (error: ReflectiveOperationException) {
             CreateDraftMod.LOGGER.debug("Create capacity update skipped: {}", error.toString())
         }
+    }
+
+    private fun crewOf(blockEntity: BlockEntity): Int {
+        val level = blockEntity.level ?: return 1
+        return ShaftTargets.crew(level.dimension().location(), blockEntity.blockPos).coerceAtLeast(1)
     }
 
     private fun kineticClass(blockEntity: BlockEntity): Class<*> {
