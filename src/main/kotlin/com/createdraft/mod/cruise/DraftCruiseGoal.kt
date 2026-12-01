@@ -1,15 +1,13 @@
 package com.createdraft.mod.cruise
 
 import com.createdraft.mod.attach.ModAttachments
-import com.createdraft.mod.harness.HarnessFinder
 import net.minecraft.world.entity.PathfinderMob
 import net.minecraft.world.entity.ai.goal.Goal
 import java.util.EnumSet
 
 /**
- * После спешивания маунт идёт по сохранённому горизонтальному направлению.
- * Пока на нём сидит игрок, расчёт положения клиентский: этот goal работает,
- * только когда седока уже нет и сущность считает сервер.
+ * Круиз ведёт маунта по сохранённому направлению, когда седока уже нет.
+ * Пока седок на месте, ход задаёт клиент, как будто зажата клавиша вперёд.
  */
 class DraftCruiseGoal(private val mob: PathfinderMob) : Goal() {
     init {
@@ -31,10 +29,7 @@ class DraftCruiseGoal(private val mob: PathfinderMob) : Goal() {
         if (mob.level().isClientSide) return false
         val state = ModAttachments.peek(mob) ?: return false
         if (!state.cruise) return false
-        if (HarnessFinder.find(mob) == null) {
-            state.cruise = false
-            return false
-        }
+        if (mob.controllingPassenger != null) return false
         return true
     }
 }

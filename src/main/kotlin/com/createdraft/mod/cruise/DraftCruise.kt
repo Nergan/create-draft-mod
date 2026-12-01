@@ -1,9 +1,6 @@
 package com.createdraft.mod.cruise
 
 import com.createdraft.mod.attach.ModAttachments
-import com.createdraft.mod.config.DraftServerConfig
-import com.createdraft.mod.harness.HarnessFinder
-import com.createdraft.mod.harness.SableImpulse
 import com.createdraft.mod.logic.DraftForce
 import net.minecraft.world.entity.PathfinderMob
 import net.minecraft.world.entity.player.Player
@@ -17,19 +14,14 @@ object DraftCruise {
         }
     }
 
-    fun onMountChange(mount: PathfinderMob, rider: Player, mounting: Boolean) {
+    /** While the rider is steering, keep the saved heading current for the moment they get off. */
+    fun trackRider(mount: PathfinderMob) {
         if (mount.level().isClientSide || !VanillaMounts.isVanillaMount(mount)) return
-        if (mounting) {
-            ModAttachments.peek(mount)?.cruise = false
-            return
-        }
-        if (!DraftServerConfig.snapshot().enabled) return
-        if (HarnessFinder.find(mount) == null) return
-        val motion = SableImpulse.worldDisplacement(mount)
-        val look = mount.lookAngle
-        val (x, z) = DraftForce.cruiseDirection(motion.x, motion.z, look.x, look.z)
-        val state = ModAttachments.getOrCreate(mount)
-        state.cruise = true
+        val state = ModAttachments.peek(mount) ?: return
+        if (!state.cruise) return
+        val rider = mount.controllingPassenger as? Player ?: return
+        val look = rider.lookAngle
+        val (x, z) = DraftForce.cruiseDirection(0.0, 0.0, look.x, look.z)
         state.cruiseX = x
         state.cruiseZ = z
     }

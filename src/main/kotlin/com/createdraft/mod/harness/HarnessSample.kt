@@ -16,7 +16,9 @@ data class HarnessSample(
     val tagIds: Set<String>,
     val strengthAmplifier: Int?,
     val slownessAmplifier: Int?,
-    val worldDx: Double,
-    val worldDy: Double,
-    val worldDz: Double,
+    val leashX: Double,
+    val leashY: Double,
+    val leashZ: Double,
+    val leashDistance: Double,
+    val working: Boolean,
 )

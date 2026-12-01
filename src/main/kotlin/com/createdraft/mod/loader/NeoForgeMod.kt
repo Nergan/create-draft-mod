@@ -4,7 +4,9 @@ import com.createdraft.mod.CreateDraftMod
 import com.createdraft.mod.attach.ModAttachments
 import com.createdraft.mod.client.DraftClient
 import com.createdraft.mod.config.DraftServerConfig
+import com.createdraft.mod.cruise.CruisePayload
 import com.createdraft.mod.shaft.ModContent
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.IEventBus
 import net.neoforged.fml.ModContainer
@@ -20,6 +22,15 @@ class NeoForgeMod(modBus: IEventBus, container: ModContainer) {
         ModContent.ENTITIES.register(modBus)
         container.registerConfig(ModConfig.Type.SERVER, DraftServerConfig.SPEC)
         DraftEvents.register()
+        modBus.addListener(::registerPayloads)
         if (FMLEnvironment.dist == Dist.CLIENT) DraftClient.init(modBus, container)
+    }
+
+    private fun registerPayloads(event: RegisterPayloadHandlersEvent) {
+        event.registrar(CreateDraftMod.MOD_ID).playToServer(
+            CruisePayload.TYPE,
+            CruisePayload.STREAM,
+            CruisePayload::handle,
+        )
     }
 }

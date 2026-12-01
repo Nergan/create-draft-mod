@@ -47,7 +47,7 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         val state = level.getBlockState(pos)
         val key = BuiltInRegistries.BLOCK.getKey(state.block)
         if (!ShaftTargets.isDriveBlock(key.namespace, key.path)) {
-            removeFromWorld(send = false)
+            removeFromWorld(touchKinetics = false)
             return
         }
         var rpm = 0.0
@@ -78,15 +78,24 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         return true
     }
 
-    /** Отпускает мобов, гасит кинетику и убирает узел, пока блок ещё существует. */
-    fun removeFromWorld(send: Boolean) {
+    /**
+     * Убирает узел. Кинетику трогаем только когда блок остаётся в мире:
+     * setSpeed во время слома заставляет клиент Create оставить фантом блока.
+     */
+    fun removeFromWorld(touchKinetics: Boolean) {
         if (isRemoved) return
         unleash()
         val pos = blockPosition()
         val level = level()
         ShaftTargets.clear(level, pos)
-        val blockEntity = level.getBlockEntity(pos)
-        if (blockEntity != null) CreateKinetics.stop(blockEntity, send)
+        if (touchKinetics) {
+            val state = level.getBlockState(pos)
+            val key = BuiltInRegistries.BLOCK.getKey(state.block)
+            if (ShaftTargets.isDriveBlock(key.namespace, key.path)) {
+                val blockEntity = level.getBlockEntity(pos)
+                if (blockEntity != null) CreateKinetics.stop(blockEntity, send = true)
+            }
+        }
         discard()
     }
 

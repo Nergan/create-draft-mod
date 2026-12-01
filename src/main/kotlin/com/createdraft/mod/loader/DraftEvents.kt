@@ -2,7 +2,8 @@ package com.createdraft.mod.loader
 
 import com.createdraft.mod.cruise.DraftCruise
 import com.createdraft.mod.harness.DraftHarness
-import com.createdraft.mod.shaft.CreateKinetics
+import com.createdraft.mod.harness.HarnessHold
+import com.createdraft.mod.harness.KnotCleanup
 import com.createdraft.mod.shaft.ShaftHitchEntity
 import com.createdraft.mod.shaft.ShaftLeash
 import com.createdraft.mod.shaft.ShaftOrbit
@@ -11,14 +12,13 @@ import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.PathfinderMob
-import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
 import net.neoforged.bus.api.EventPriority
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent
-import net.neoforged.neoforge.event.entity.EntityMountEvent
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
 import net.neoforged.neoforge.event.level.BlockEvent
 import net.neoforged.neoforge.event.tick.EntityTickEvent
@@ -33,7 +33,6 @@ object DraftEvents {
         bus.addListener(::onPhysicsPre)
         bus.addListener(::onEntityTick)
         bus.addListener(::onJoin)
-        bus.addListener(::onMount)
         bus.addListener(::onSneak)
         bus.addListener(EventPriority.HIGH, ::onShaft)
         bus.addListener(::onWrench)
@@ -51,7 +50,12 @@ object DraftEvents {
     }
 
     private fun onEntityTick(event: EntityTickEvent.Post) {
-        DraftHarness.onEntityTick(event.entity)
+        val entity = event.entity
+        DraftHarness.onEntityTick(entity)
+        val mount = entity as? PathfinderMob
+        if (mount != null) DraftCruise.trackRider(mount)
+        val living = entity as? LivingEntity
+        if (living != null) KnotCleanup.watch(living)
     }
 
     private fun onJoin(event: EntityJoinLevelEvent) {
@@ -59,12 +63,7 @@ object DraftEvents {
         ShaftOrbit.ensureGoal(mob)
         val mount = mob as? PathfinderMob ?: return
         DraftCruise.ensureGoal(mount)
-    }
-
-    private fun onMount(event: EntityMountEvent) {
-        val mount = event.entityBeingMounted as? PathfinderMob ?: return
-        val rider = event.entityMounting as? Player ?: return
-        DraftCruise.onMountChange(mount, rider, event.isMounting)
+        HarnessHold.ensureGoal(mount)
     }
 
     private fun onShaft(event: PlayerInteractEvent.RightClickBlock) {
@@ -90,13 +89,10 @@ object DraftEvents {
         if (level.isClientSide) return
         val key = BuiltInRegistries.BLOCK.getKey(event.state.block)
         if (!ShaftTargets.isDriveBlock(key.namespace, key.path)) return
+        val driven = ShaftTargets.rpm(level.dimension().location(), event.pos) != null
         val hitch = ShaftHitchEntity.find(level, event.pos)
-        if (hitch != null) {
-            hitch.removeFromWorld(send = false)
-            return
-        }
+        if (hitch == null && !driven) return
+        hitch?.removeFromWorld(touchKinetics = false)
         ShaftTargets.clear(level, event.pos)
-        val blockEntity = level.getBlockEntity(event.pos)
-        if (blockEntity != null) CreateKinetics.stop(blockEntity, send = false)
     }
 }

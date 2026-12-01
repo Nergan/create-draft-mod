@@ -91,6 +91,15 @@ class DraftForceTest {
     }
 
     @Test
+    fun aTautLeadPullsAndASlackLeadDoesNot() {
+        assertNull(DraftForce.tensionDeltaV(2.0, 140.0))
+        assertNull(DraftForce.tensionDeltaV(3.0, 140.0))
+        assertEquals(0.42, DraftForce.tensionDeltaV(7.0, 140.0)!!, 1.0e-9)
+        assertEquals(0.06, DraftForce.tensionDeltaV(5.0, 40.0)!!, 1.0e-9)
+        assertNull(DraftForce.tensionDeltaV(8.0, 0.0))
+    }
+
+    @Test
     fun aStepPullsALittleAndAJumpPullsNothing() {
         assertNull(DraftForce.pullDeltaV(0.01, 140.0))
         assertNull(DraftForce.pullDeltaV(4.0, 140.0))

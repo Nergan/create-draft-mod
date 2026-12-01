@@ -20,7 +20,10 @@ object DraftHarness {
         val settings = DraftServerConfig.snapshot()
         if (!settings.enabled) return
         val link = HarnessFinder.find(entity) ?: return
-        val motion = SableImpulse.worldDisplacement(entity)
+        val offset = entity.position().subtract(link.anchor)
+        val flying = entity is FlyingAnimal || entity.isFallFlying
+        val leashY = if (flying) offset.y else 0.0
+        val state = ModAttachments.peek(entity)
         val typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).toString()
         HarnessBuffer.put(
             HarnessSample(
@@ -28,15 +31,17 @@ object DraftHarness {
                 subLevel = link.subLevel,
                 anchor = link.anchor,
                 uuid = entity.uuid,
-                flying = entity is FlyingAnimal || entity.isFallFlying,
+                flying = flying,
                 inWater = entity.isInWater || entity.isUnderWater,
                 typeId = typeId,
                 tagIds = matchingTags(entity, settings.rules),
                 strengthAmplifier = entity.getEffect(MobEffects.DAMAGE_BOOST)?.amplifier,
                 slownessAmplifier = entity.getEffect(MobEffects.MOVEMENT_SLOWDOWN)?.amplifier,
-                worldDx = motion.x,
-                worldDy = motion.y,
-                worldDz = motion.z,
+                leashX = offset.x,
+                leashY = leashY,
+                leashZ = offset.z,
+                leashDistance = DraftForce.speed(offset.x, leashY, offset.z),
+                working = entity.controllingPassenger is net.minecraft.world.entity.player.Player || state?.cruise == true,
             ),
         )
     }
@@ -55,8 +60,7 @@ object DraftHarness {
     private fun pushShip(group: List<HarnessSample>, settings: DraftSettings) {
         val alive = group.filter { it.mob.isAlive && !it.mob.isRemoved }
         if (alive.isEmpty()) return
-        val body = SableImpulse.bodyVelocityBlocksPerTick(alive.first().subLevel)
-        val prepared = alive.map { sample -> prepare(sample, body, settings) }
+        val prepared = alive.map { sample -> prepare(sample, settings) }
         val restingMatters = settings.fatigueIntervalTicks > 0
         val eligible = prepared.filter { item ->
             item.strength > 0.0 && item.moving && !(restingMatters && item.restTicks > 0)
@@ -77,35 +81,26 @@ object DraftHarness {
                 FatigueEffects.beginRest(item.sample.mob, settings.restDurationTicks)
             }
             if (!fatigue.applyForce) continue
-            val deltaV = DraftForce.pullDeltaV(DraftForce.speed(item.dx, item.dy, item.dz), item.strength) ?: continue
+            val deltaV = DraftForce.tensionDeltaV(item.distance, item.strength) ?: continue
             val local = SableImpulse.toLocalDirection(item.sample.subLevel, Vec3(item.dx, item.dy, item.dz))
             SableImpulse.applyPull(item.sample.subLevel, item.sample.anchor, local, deltaV)
         }
     }
 
-    private fun prepare(sample: HarnessSample, body: Vec3, settings: DraftSettings): Prepared {
+    private fun prepare(sample: HarnessSample, settings: DraftSettings): Prepared {
         val state = ModAttachments.getOrCreate(sample.mob)
-        val relative = DraftForce.relativeMotion(
-            sample.worldDx,
-            sample.worldDy,
-            sample.worldDz,
-            body.x,
-            body.y,
-            body.z,
-        )
-        val dy = if (sample.flying) relative.y else 0.0
         val base = DraftForce.resolveStrength(sample.typeId, sample.tagIds, settings.rules, settings.defaultStrength)
         val strength = base *
             DraftForce.potionScale(sample.strengthAmplifier, sample.slownessAmplifier, settings.potionMultiplier) *
             DraftForce.environmentScale(sample.inWater, settings.waterMultiplier)
-        val step = DraftForce.speed(relative.x, dy, relative.z)
-        val moving = step >= DraftForce.PULL_MIN_SPEED && step <= DraftForce.PULL_MAX_SPEED
+        val moving = sample.working && sample.leashDistance > DraftForce.LEASH_SLACK
         return Prepared(
             sample = sample,
             state = state,
-            dx = relative.x,
-            dy = dy,
-            dz = relative.z,
+            dx = sample.leashX,
+            dy = sample.leashY,
+            dz = sample.leashZ,
+            distance = sample.leashDistance,
             strength = strength.coerceAtLeast(0.0),
             moving = moving,
             workTicks = state.workTicks,
@@ -130,6 +125,7 @@ object DraftHarness {
         val dx: Double,
         val dy: Double,
         val dz: Double,
+        val distance: Double,
         val strength: Double,
         val moving: Boolean,
         val workTicks: Int,

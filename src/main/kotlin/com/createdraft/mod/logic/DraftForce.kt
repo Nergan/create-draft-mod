@@ -18,6 +18,11 @@ object DraftForce {
     const val PULL_REFERENCE = 40.0
     /** Blocks per tick a strength of [PULL_REFERENCE] may add to the contraption. */
     const val PULL_DELTA_V = 0.03
+    /** Closer than this, the lead is slack and the contraption is not pulled. */
+    const val LEASH_SLACK = 3.0
+    /** At this distance the pull reaches the strength cap. The lead breaks at 10. */
+    const val LEASH_FULL = 7.0
+    const val TENSION_DELTA = 0.12
 
     val DEFAULT_STRENGTH_LINES: List<String> = listOf(
         "minecraft:horse=140",
@@ -138,6 +143,20 @@ object DraftForce {
      * How many blocks per tick the contraption may gain from this step.
      * A standing mob and a position jump add nothing. Walking reaches the cap.
      */
+    /**
+     * Speed added toward the mob when the lead is tight.
+     * Slack and a zero strength add nothing. The result stays a fraction of a block per tick.
+     */
+    fun tensionDeltaV(distance: Double, strength: Double): Double? {
+        if (!distance.isFinite() || !strength.isFinite() || strength <= 0.0) return null
+        if (distance <= LEASH_SLACK) return null
+        val span = (LEASH_FULL - LEASH_SLACK).coerceAtLeast(0.5)
+        val pull = ((distance - LEASH_SLACK) / span).coerceIn(0.0, 1.0)
+        val scale = (strength / PULL_REFERENCE).coerceIn(0.25, 4.0)
+        val delta = TENSION_DELTA * pull * scale
+        return if (delta.isFinite() && delta > 0.0) delta else null
+    }
+
     fun pullDeltaV(speed: Double, strength: Double): Double? {
         if (!speed.isFinite() || !strength.isFinite() || strength <= 0.0) return null
         if (speed < PULL_MIN_SPEED || speed > PULL_MAX_SPEED) return null

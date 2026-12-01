@@ -74,32 +74,42 @@ object SableImpulse {
     }
 
     /**
-     * [worldAnchor] may be a world position or a plot position. The impulse is
-     * applied at the plot point, and its size is whatever changes the ship's
-     * speed by about [deltaV] blocks this tick. A raw strength number is not
-     * an impulse: on a light airship that launches the whole contraption.
+     * The knot may already be stored in plot coordinates, or it may be a world
+     * position. Keep the reading that sits near the center of mass. A point in
+     * the other space is hundreds of blocks out and would throw the ship.
      */
+    fun plotAnchor(subLevel: ServerSubLevel, raw: Vec3): Vec3? {
+        val mass = subLevel.massTracker
+        if (mass.isInvalid) return null
+        val center = mass.centerOfMass ?: return null
+        fun near(point: Vec3): Boolean {
+            val dx = point.x - center.x()
+            val dy = point.y - center.y()
+            val dz = point.z - center.z()
+            return dx * dx + dy * dy + dz * dz <= 256.0 * 256.0
+        }
+        if (near(raw)) return raw
+        val world = try {
+            Sable.HELPER.projectOutOfSubLevel(subLevel.level, raw)
+        } catch (error: Throwable) {
+            warn(error)
+            raw
+        }
+        val fromWorld = subLevel.logicalPose().transformPositionInverse(world)
+        if (near(fromWorld)) return fromWorld
+        val fromRaw = subLevel.logicalPose().transformPositionInverse(raw)
+        return if (near(fromRaw)) fromRaw else null
+    }
+
     fun applyPull(subLevel: ServerSubLevel, worldAnchor: Vec3, localDirection: Vec3, deltaV: Double) {
         try {
             if (subLevel.isRemoved || !deltaV.isFinite() || deltaV <= 0.0) return
             val length = localDirection.length()
             if (!length.isFinite() || length < 1.0e-6) return
             val unit = localDirection.scale(1.0 / length)
-            val world = try {
-                Sable.HELPER.projectOutOfSubLevel(subLevel.level, worldAnchor)
-            } catch (error: Throwable) {
-                warn(error)
-                worldAnchor
-            }
-            val plot = subLevel.logicalPose().transformPositionInverse(world)
+            val plot = plotAnchor(subLevel, worldAnchor) ?: return
             val mass = subLevel.massTracker
             if (mass.isInvalid) return
-            val center = mass.centerOfMass ?: return
-            val dx = plot.x - center.x()
-            val dy = plot.y - center.y()
-            val dz = plot.z - center.z()
-            // Точка в чужих координатах даёт рычаг в тысячи блоков и уносит конструкцию.
-            if (dx * dx + dy * dy + dz * dz > 256.0 * 256.0) return
             val inverse = mass.getInverseNormalMass(
                 Vector3d(plot.x, plot.y, plot.z),
                 Vector3d(unit.x, unit.y, unit.z),
