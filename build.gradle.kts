@@ -63,11 +63,23 @@ repositories {
         name = "BlameJared"
         url = uri("https://maven.blamejared.com")
     }
+    maven {
+        name = "Create"
+        url = uri("https://maven.createmod.net")
+    }
+    maven {
+        name = "Devos snapshots"
+        url = uri("https://mvn.devos.one/snapshots")
+    }
     mavenCentral()
 }
 
 neoForge {
-    version = neoVersion
+    enable {
+        version = neoVersion
+        // Декомпиляция Minecraft на этой машине не помещается. Для запуска хватает уже переименованного jar.
+        setDisableRecompilation(true)
+    }
 
     parchment {
         mappingsVersion = parchmentMappingsVersion
@@ -77,6 +89,7 @@ neoForge {
     runs {
         create("client") {
             client()
+            jvmArguments.addAll(listOf("-Xms256m", "-Xmx2048m", "-XX:+UseSerialGC"))
             systemProperty("neoforge.enabledGameTestNamespaces", modId)
         }
         create("server") {
@@ -97,8 +110,38 @@ neoForge {
     }
 }
 
+// Игровой запуск. Эти jar не входят в опубликованный мод.
+val localRuntime by configurations.creating
+configurations.named("runtimeClasspath") {
+    extendsFrom(localRuntime)
+}
+
 dependencies {
     implementation("thedarkcolour:kotlinforforge-neoforge:$kffVersion")
+
+    // Замыкание Sable без необязательных модов Create: не JEI, не FTB, не Aeronautics.
+    localRuntime("dev.ryanhcode.sable:sable-neoforge-1.21.1:$sableVersion") {
+        isTransitive = false
+    }
+    localRuntime("dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:$sableCompanionVersion") {
+        isTransitive = false
+    }
+    localRuntime("foundry.veil:veil-neoforge-1.21.1:$veilVersion")
+    localRuntime("com.simibubi.create:create-1.21.1:6.0.10-280") {
+        isTransitive = false
+    }
+    localRuntime("net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1") {
+        isTransitive = false
+    }
+    localRuntime("dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.6") {
+        isTransitive = false
+    }
+    localRuntime("com.tterrag.registrate:Registrate:MC1.21-1.3.0+67") {
+        isTransitive = false
+    }
+    localRuntime("dev.ryanhcode.sable:sable-sable_rapier-1.21.1:$sableVersion") {
+        isTransitive = false
+    }
 
     // Уже переназначенный jar Sable. Не transitive: Create и Rapier в рантайме
     // приносит сам Sable, в этот мод их не затеняем.

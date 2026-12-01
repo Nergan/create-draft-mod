@@ -20,6 +20,6 @@ class NeoForgeMod(modBus: IEventBus, container: ModContainer) {
         ModContent.ENTITIES.register(modBus)
         container.registerConfig(ModConfig.Type.SERVER, DraftServerConfig.SPEC)
         DraftEvents.register()
-        if (FMLEnvironment.dist == Dist.CLIENT) DraftClient.init(modBus)
+        if (FMLEnvironment.dist == Dist.CLIENT) DraftClient.init(modBus, container)
     }
 }

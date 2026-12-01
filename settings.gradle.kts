@@ -35,6 +35,14 @@ dependencyResolutionManagement {
             name = "BlameJared"
             url = uri("https://maven.blamejared.com")
         }
+        maven {
+            name = "Create"
+            url = uri("https://maven.createmod.net")
+        }
+        maven {
+            name = "Devos snapshots"
+            url = uri("https://mvn.devos.one/snapshots")
+        }
         mavenCentral()
     }
 }
