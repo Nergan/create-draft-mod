@@ -145,6 +145,12 @@ class DraftForceTest {
         assertEquals(0.0, ShaftDrive.teamRpm(emptyList(), 1.0), 1.0e-6)
         assertEquals(0.0, ShaftDrive.teamRpm(listOf(12.0), 0.0), 1.0e-6)
         assertEquals(ShaftDrive.TEAM_CAP, ShaftDrive.teamRpm(listOf(40.0, 40.0), 2.0), 1.0e-6)
+        assertTrue(ShaftDrive.opposed(listOf(12.0, -12.0)))
+        assertTrue(!ShaftDrive.opposed(listOf(12.0, 0.0)))
+        assertTrue(!ShaftDrive.opposed(listOf(12.0, 8.0)))
+        val roll = ShaftDrive.rollRadians(0, 0.0, 0.0, 0.2, 1.125)
+        assertEquals(-0.2 / 1.125, roll, 1.0e-9)
+        assertEquals(0.0, ShaftDrive.rollRadians(0, 0.0, 0.0, 0.0, 1.125), 1.0e-9)
     }
 
     @Test

@@ -4,7 +4,9 @@ import com.createdraft.mod.attach.ModAttachments
 import com.createdraft.mod.config.DraftServerConfig
 import com.createdraft.mod.logic.ShaftDrive
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.particles.DustParticleOptions
+import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.SynchedEntityData
@@ -68,8 +70,11 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         return base.add(holdOffset())
     }
 
-    /** Сдвиг узла и конца верёвки от центра блока к ближайшему мобу. */
-    fun holdOffset(): Vec3 = faceTowardMob()
+    /** Сдвиг узла и конца верёвки. На заборе узел в центре блока, на механизме — на ободе. */
+    fun holdOffset(): Vec3 {
+        if (fenceAnchor != null) return Vec3.ZERO
+        return faceTowardMob()
+    }
 
     /**
      * Корабль, на заборе которого висит этот поводок.
@@ -151,6 +156,10 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
             parts.add(ShaftDrive.driveRpm(abs(measured), direction))
             if (walker != null && walker.controllingPassenger == null) trail(level as ServerLevel, walker, direction)
         }
+        if (ShaftDrive.opposed(parts)) {
+            CreateKinetics.collide(level, pos)
+            return
+        }
         val rpm = ShaftDrive.teamRpm(parts, DraftServerConfig.snapshot().shaftSpeed)
         val blockEntity = level.getBlockEntity(pos)
         if (blockEntity != null) CreateKinetics.sync(level, pos, blockEntity, rpm, mobs.size)
@@ -192,22 +201,47 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         super.remove(reason)
     }
 
-    /** Конец верёвки на грани блока, снаружи модели, а не в текстуре. */
+    /**
+     * Конец верёвки на ободе, в плоскости вращения. Сдвиг к груди моба поднимал
+     * узел над блоком, который стоит на шестерне.
+     */
     private fun faceTowardMob(): Vec3 {
         val reach = holdReach()
+        val axis = rotationAxis()
         val mob = leashed().minByOrNull { it.distanceToSqr(this) }
-        if (mob == null) return Vec3(reach, 0.15, 0.0)
-        val dx = mob.x - x
-        val dy = mob.y + mob.bbHeight * 0.4 - y
-        val dz = mob.z - z
+        var dx = if (mob == null) 1.0 else mob.x - x
+        var dy = if (mob == null) 0.0 else mob.y + mob.bbHeight * 0.5 - y
+        var dz = if (mob == null) 0.0 else mob.z - z
+        when (axis) {
+            Direction.Axis.X -> dx = 0.0
+            Direction.Axis.Y -> dy = 0.0
+            Direction.Axis.Z -> dz = 0.0
+        }
         val length = sqrt(dx * dx + dy * dy + dz * dz)
-        if (length < 1.0e-4) return Vec3(reach, 0.15, 0.0)
+        if (length < 1.0e-4) {
+            return when (axis) {
+                Direction.Axis.X -> Vec3(0.0, 0.0, reach)
+                Direction.Axis.Z -> Vec3(reach, 0.0, 0.0)
+                else -> Vec3(reach, 0.0, 0.0)
+            }
+        }
         return Vec3(dx / length * reach, dy / length * reach, dz / length * reach)
+    }
+
+    private fun rotationAxis(): Direction.Axis {
+        val state = level().getBlockState(blockPosition())
+        if (state.hasProperty(BlockStateProperties.AXIS)) return state.getValue(BlockStateProperties.AXIS)
+        if (state.hasProperty(BlockStateProperties.FACING)) return state.getValue(BlockStateProperties.FACING).axis
+        return Direction.Axis.Y
     }
 
     private fun holdReach(): Double {
         val path = BuiltInRegistries.BLOCK.getKey(level().getBlockState(blockPosition()).block).path
-        return if (path == "large_cogwheel") 1.45 else 0.85
+        return when (path) {
+            "large_cogwheel" -> 1.0
+            "cogwheel" -> 0.5
+            else -> 0.375
+        }
     }
 
     private fun leashed(): List<LivingEntity> {

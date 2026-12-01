@@ -17,6 +17,12 @@ object LeashSpan {
         val holder = entity.leashHolder ?: return false
         if (holder is com.createdraft.mod.shaft.ShaftHitchEntity) {
             holder.snapToAnchor()
+            if (holder.fenceAnchor == null) {
+                if (!entity.isAlive || !holder.isAlive || holder.level() != entity.level()) return true
+                val raw = entity.position().distanceTo(holder.position())
+                // Круг радиуса 3. Ваниль с шести блоков сматывает моба к блоку и сбивает шаг.
+                return !raw.isFinite() || raw <= 10.0
+            }
             if (holder.ship() != null) {
                 if (!entity.isAlive || !holder.isAlive || holder.level() != entity.level()) return true
                 val mobWorld = SableImpulse.worldPoint(entity.level(), entity.position())

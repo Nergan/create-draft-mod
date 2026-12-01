@@ -32,16 +32,14 @@ class ShaftOrbitGoal(private val mob: Mob) : Goal() {
         val offsetX = mob.x - hitch.x
         val offsetZ = mob.z - hitch.z
         val radius = hypot(offsetX, offsetZ)
-        if (radius < 0.2) return
         val sign = ModAttachments.getOrCreate(mob).orbitSign
-        val direction = if (sign < 0) -1.0 else 1.0
-        val tx = -offsetZ / radius * direction
-        val tz = offsetX / radius * direction
-        val radial = (ShaftDrive.ORBIT_RADIUS - radius).coerceIn(-0.35, 0.35)
-        val pace = if (crowded(hitch, tx, tz)) 0.62 else 1.0
-        val yaw = ShaftDrive.facingYaw(offsetX, offsetZ, sign).toFloat()
-        val destX = mob.x + tx * 4.0 + offsetX / radius * radial
-        val destZ = mob.z + tz * 4.0 + offsetZ / radius * radial
+        val (aimX, aimZ) = ShaftDrive.orbitAim(offsetX, offsetZ, sign)
+        val tx = if (radius < 0.2) 0.0 else -offsetZ / radius * (if (sign < 0) -1.0 else 1.0)
+        val tz = if (radius < 0.2) 0.0 else offsetX / radius * (if (sign < 0) -1.0 else 1.0)
+        val pace = if (radius >= 0.2 && crowded(hitch, tx, tz)) 0.62 else 1.0
+        val yaw = ShaftDrive.facingYaw(if (radius < 0.2) aimX else offsetX, if (radius < 0.2) aimZ else offsetZ, sign).toFloat()
+        val destX = hitch.x + aimX
+        val destZ = hitch.z + aimZ
         mob.yRot = yaw
         mob.yBodyRot = yaw
         mob.yHeadRot = yaw

@@ -4,14 +4,16 @@
   "package": "com.createdraft.mod.mixin",
   "plugin": "com.createdraft.mod.mixin.CreateMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
+    "mixins": [
     "ShaftSpeedMixin",
     "KineticGhostMixin",
     "LeashSpanMixin",
-    "AssemblyLeashMixin"
+    "AssemblyLeashMixin",
+    "WaterWheelRollMixin"
   ],
   "client": [
-    "GhostVisualMixin"
+    "GhostVisualMixin",
+    "WheelMountRollMixin"
   ],
   "injectors": {
     "defaultRequire": 1

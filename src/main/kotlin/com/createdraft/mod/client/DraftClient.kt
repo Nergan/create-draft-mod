@@ -135,7 +135,8 @@ private class ShaftHitchRenderer(context: EntityRendererProvider.Context) : Enti
     ) {
         val offset = entity.holdOffset()
         poseStack.pushPose()
-        poseStack.translate(offset.x, offset.y, offset.z)
+        // Куб узла занимает y=-8..0 пикселей. Отражение по Y поднимает его на полблока.
+        poseStack.translate(offset.x, offset.y - 0.25, offset.z)
         poseStack.scale(-1.0f, -1.0f, 1.0f)
         val consumer = buffer.getBuffer(knot.renderType(KNOT_TEXTURE))
         knot.renderToBuffer(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, -1)

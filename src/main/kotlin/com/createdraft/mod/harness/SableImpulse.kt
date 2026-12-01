@@ -31,6 +31,7 @@ import org.joml.Vector3d
  */
 object SableImpulse {
     private var lastWarningAt: Long = 0L
+    private val lastClientPoint = HashMap<Long, Vec3>()
 
     fun contraptionAt(level: Level, pos: BlockPos): ServerSubLevel? {
         return try {
@@ -123,6 +124,43 @@ object SableImpulse {
         } catch (error: Throwable) {
             warn(error)
             point
+        }
+    }
+
+    /**
+     * Скорость корабля в осях плота, блоки за тик.
+     * Колесо на конструкции крутится от этой скорости, а не от потока воды.
+     */
+    fun localShipVelocity(level: Level, pos: BlockPos): Vec3 {
+        return try {
+            val sub = (level as? ServerSubLevel)?.takeIf { !it.isRemoved }
+                ?: contraptionAt(level, pos)
+                ?: return Vec3.ZERO
+            toLocalDirection(sub, bodyVelocityBlocksPerTick(sub))
+        } catch (error: Throwable) {
+            warn(error)
+            Vec3.ZERO
+        }
+    }
+
+    /**
+     * Сдвиг точки блока за клиентский тик, в осях плота.
+     * Скорость тела на клиенте часто нулевая, хотя поза корабля уже едет.
+     */
+    fun clientLocalDelta(blockEntity: net.minecraft.world.level.block.entity.BlockEntity): Vec3? {
+        return try {
+            val sub = Sable.HELPER.getContaining(blockEntity) ?: return null
+            if (sub.isRemoved) return null
+            val local = Vec3.atCenterOf(blockEntity.blockPos)
+            val world = sub.logicalPose().transformPosition(local)
+            val key = (System.identityHashCode(sub).toLong() shl 32) xor (blockEntity.blockPos.asLong() and 0xffffffffL)
+            val previous = lastClientPoint.put(key, world)
+            if (lastClientPoint.size > 4096) lastClientPoint.clear()
+            if (previous == null) return null
+            sub.logicalPose().transformNormalInverse(world.subtract(previous))
+        } catch (error: Throwable) {
+            warn(error)
+            null
         }
     }
 

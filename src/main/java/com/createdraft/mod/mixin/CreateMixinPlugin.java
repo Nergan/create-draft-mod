@@ -26,6 +26,9 @@ public class CreateMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("GhostVisualMixin")) {
             return present("flywheel", "dev.engine_room.flywheel.lib.visual.AbstractBlockEntityVisual");
         }
+        if (mixinClassName.endsWith("WheelMountRollMixin")) {
+            return present("offroad", "dev.ryanhcode.offroad.content.blocks.wheel_mount.WheelMountBlockEntity");
+        }
         return present("create", "com.simibubi.create.content.kinetics.base.KineticBlockEntity");
     }
 

@@ -142,6 +142,38 @@ object ShaftDrive {
         return (sum * factor).coerceIn(-cap, cap)
     }
 
+    /**
+     * Two walking mobs disagree on the direction. A stalled mob (zero) does not count.
+     * Create breaks a network when its sources push opposite ways; the caller does the same.
+     */
+    fun opposed(parts: List<Double>): Boolean {
+        var clockwise = false
+        var counter = false
+        for (part in parts) {
+            if (!part.isFinite()) continue
+            if (part > 0.5) clockwise = true
+            if (part < -0.5) counter = true
+        }
+        return clockwise && counter
+    }
+
+    /**
+     * Radians to add this tick so a wheel of [radius] rolls with the local velocity.
+     * [axis] is 0 for X, 1 for Y, 2 for Z. The sign matches a wheel mount:
+     * an axle along X rolls with −Z, an axle along Z rolls with −X.
+     */
+    fun rollRadians(axis: Int, vx: Double, vy: Double, vz: Double, radius: Double): Double {
+        if (!radius.isFinite() || radius < 0.05) return 0.0
+        if (!vx.isFinite() || !vy.isFinite() || !vz.isFinite()) return 0.0
+        val travel = when (axis) {
+            0 -> -vz
+            2 -> -vx
+            else -> if (abs(vy) > abs(vx)) -vy else -vx
+        }
+        if (!travel.isFinite() || abs(travel) < STOPPED) return 0.0
+        return travel / radius
+    }
+
     /** Точка окружности в плоскости вала. Угол ноль — это +X. */
     fun ringPoint(angle: Double, radius: Double = ORBIT_RADIUS): Pair<Double, Double> {
         val ring = if (radius.isFinite()) radius.coerceIn(MIN_RADIUS, 5.0) else ORBIT_RADIUS

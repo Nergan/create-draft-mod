@@ -59,6 +59,16 @@ object CreateKinetics {
         }
     }
 
+    /**
+     * Два моба крутят блок в разные стороны. Create в таком случае ломает блок,
+     * а не усредняет обороты до нуля.
+     */
+    fun collide(level: Level, pos: BlockPos) {
+        ShaftTargets.clear(level, pos)
+        if (level.getBlockState(pos).isAir) return
+        level.destroyBlock(pos, true)
+    }
+
     /** Снимает блок с сети, только если он ещё стоит. */
     fun release(blockEntity: BlockEntity) {
         if (!loaded() || blockEntity.isRemoved) return
