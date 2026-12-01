@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.entity.BlockEntity
 import net.neoforged.fml.ModList
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Вал Create обнуляет скорость, если сам её не вырабатывает. Миксин сообщает
@@ -26,10 +27,18 @@ object CreateKinetics {
         if (!loaded() || blockEntity.isRemoved) return
         if (level.getBlockState(pos).isAir) return
         val want = if (!rpm.isFinite() || abs(rpm) < 1.0) 0f else rpm.roundToInt().toFloat()
-            .coerceIn(-ShaftDrive.MAX_RPM.toFloat(), ShaftDrive.MAX_RPM.toFloat())
+            .coerceIn(-ShaftDrive.WALK_RPM.toFloat(), ShaftDrive.WALK_RPM.toFloat())
         val previous = ShaftTargets.applied(level, pos)
         if (previous == want || (previous == null && want == 0f)) return
         if (want == 0f) {
+            ShaftTargets.clear(level, pos)
+            release(blockEntity)
+            return
+        }
+        // Мелкое дрожание не снимает блок с сети. Create ломает блок,
+        // когда счётчик мерцания переходит 128 и когда знак скорости меняется.
+        if (previous != null && abs(previous - want) < 4f) return
+        if (previous != null && previous != 0f && sign(previous) != sign(want)) {
             ShaftTargets.clear(level, pos)
             release(blockEntity)
             return
@@ -61,6 +70,7 @@ object CreateKinetics {
 
     private fun start(blockEntity: BlockEntity, rpm: Float) {
         call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), rpm)
+        call(blockEntity, "setSource", arrayOf(BlockPos::class.java), blockEntity.blockPos)
         call(
             blockEntity,
             "setNetwork",
@@ -68,12 +78,40 @@ object CreateKinetics {
             java.lang.Long.valueOf(blockEntity.blockPos.asLong()),
         )
         call(blockEntity, "attachKinetics", emptyArray())
+        grantCapacity(blockEntity)
     }
 
     private fun retarget(blockEntity: BlockEntity, rpm: Float) {
         call(blockEntity, "detachKinetics", emptyArray())
         call(blockEntity, "setSpeed", arrayOf(Float::class.javaPrimitiveType!!), rpm)
+        call(blockEntity, "setSource", arrayOf(BlockPos::class.java), blockEntity.blockPos)
         call(blockEntity, "attachKinetics", emptyArray())
+        grantCapacity(blockEntity)
+    }
+
+    /** The stored capacity is SU per rpm. The network multiplies it by the generated speed. */
+    private fun grantCapacity(blockEntity: BlockEntity) {
+        try {
+            val network = call(blockEntity, "getOrCreateNetwork", emptyArray()) ?: return
+            call(
+                network,
+                "updateCapacityFor",
+                arrayOf(kineticClass(blockEntity), Float::class.javaPrimitiveType!!),
+                blockEntity,
+                ShaftDrive.STRESS_CAPACITY,
+            )
+        } catch (error: ReflectiveOperationException) {
+            CreateDraftMod.LOGGER.debug("Create capacity update skipped: {}", error.toString())
+        }
+    }
+
+    private fun kineticClass(blockEntity: BlockEntity): Class<*> {
+        var current: Class<*>? = blockEntity.javaClass
+        while (current != null) {
+            if (current.name == "com.simibubi.create.content.kinetics.base.KineticBlockEntity") return current
+            current = current.superclass
+        }
+        return blockEntity.javaClass
     }
 
     private fun sendIfPresent(blockEntity: BlockEntity) {

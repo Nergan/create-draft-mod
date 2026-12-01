@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.round
 import kotlin.math.sin
 
 /**
@@ -18,6 +19,10 @@ object ShaftDrive {
     const val MIN_RADIUS = 0.75
     const val ORBIT_RADIUS = 3.0
     const val MAX_RPM = 256.0
+    /** A walking mob stays in this band. Above it Create can break the block. */
+    const val WALK_RPM = 32.0
+    /** Network updates only when the stepped value changes. */
+    const val RPM_STEP = 2.0
     const val STOPPED = 1.0e-4
     /**
      * How far ahead on the circle the mob aims, in radians.
@@ -75,6 +80,49 @@ object ShaftDrive {
         val sign = if (direction < 0) -1.0 else 1.0
         val next = (if (angle.isFinite()) angle else 0.0) + sign * (1.35 / ORBIT_RADIUS)
         return cos(next) * ORBIT_RADIUS to sin(next) * ORBIT_RADIUS
+    }
+
+    /**
+     * One step along the tangent, plus a small pull back to the ring.
+     * The point stays near the mob, so the body follows the circle instead of a chord.
+     * Offsets are relative to the shaft. From +X, a positive direction steps toward +Z.
+     */
+    fun orbitStep(offsetX: Double, offsetZ: Double, direction: Int): Pair<Double, Double> {
+        if (!offsetX.isFinite() || !offsetZ.isFinite()) return ORBIT_RADIUS to 0.0
+        val radius = hypot(offsetX, offsetZ)
+        if (radius < 0.2) return ORBIT_RADIUS to 0.0
+        val sign = if (direction < 0) -1.0 else 1.0
+        val tx = -offsetZ / radius * sign
+        val tz = offsetX / radius * sign
+        val radial = (ORBIT_RADIUS - radius).coerceIn(-0.5, 0.5)
+        val x = offsetX + tx * 1.1 + offsetX / radius * radial * 0.45
+        val z = offsetZ + tz * 1.1 + offsetZ / radius * radial * 0.45
+        return x to z
+    }
+
+    /** Minecraft yaw in degrees. Zero looks toward +Z, which is the positive tangent at +X. */
+    fun facingYaw(offsetX: Double, offsetZ: Double, direction: Int): Double {
+        val radius = hypot(offsetX, offsetZ)
+        if (!offsetX.isFinite() || !offsetZ.isFinite() || radius < 1.0e-4) return 0.0
+        val sign = if (direction < 0) -1.0 else 1.0
+        val tx = -offsetZ / radius * sign
+        val tz = offsetX / radius * sign
+        return Math.toDegrees(atan2(-tx, tz))
+    }
+
+    /**
+     * Rpm actually written to the network. The sign is the chosen walk:
+     * a one-tick wobble the other way makes Create destroy the block.
+     * The value is stepped, and a spike cannot exceed a walking speed.
+     */
+    fun driveRpm(measured: Double, direction: Int): Double {
+        if (!measured.isFinite()) return 0.0
+        val magnitude = abs(measured).coerceAtMost(WALK_RPM)
+        if (magnitude < 1.0) return 0.0
+        val stepped = round(magnitude / RPM_STEP) * RPM_STEP
+        if (stepped < 1.0) return 0.0
+        val sign = if (direction < 0) -1.0 else 1.0
+        return sign * stepped.coerceAtMost(WALK_RPM)
     }
 
     /** Точка окружности в плоскости вала. Угол ноль — это +X. */

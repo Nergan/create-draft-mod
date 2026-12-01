@@ -131,6 +131,15 @@ class DraftForceTest {
         assertEquals(3.0, kotlin.math.hypot(aim.first, aim.second), 1.0e-6)
         val reverseAim = ShaftDrive.orbitAim(3.0, 0.0, -1)
         assertTrue(reverseAim.second < -0.5)
+        val step = ShaftDrive.orbitStep(3.0, 0.0, 1)
+        assertTrue(step.second > 0.5)
+        assertTrue(kotlin.math.abs(kotlin.math.hypot(step.first, step.second) - 3.0) < 0.25)
+        assertEquals(0.0, ShaftDrive.facingYaw(3.0, 0.0, 1), 1.0e-6)
+        assertEquals(180.0, kotlin.math.abs(ShaftDrive.facingYaw(3.0, 0.0, -1)), 1.0e-6)
+        assertEquals(12.0, ShaftDrive.driveRpm(12.7, 1), 1.0e-6)
+        assertEquals(-12.0, ShaftDrive.driveRpm(12.7, -1), 1.0e-6)
+        assertEquals(0.0, ShaftDrive.driveRpm(0.4, 1), 1.0e-6)
+        assertEquals(ShaftDrive.WALK_RPM, ShaftDrive.driveRpm(80.0, 1), 1.0e-6)
     }
 
     @Test

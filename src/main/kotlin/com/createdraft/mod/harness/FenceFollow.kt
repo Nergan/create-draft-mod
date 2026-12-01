@@ -16,6 +16,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.math.hypot
 
 /**
  * Ванильный узел поводка привязан к блоку забора и не является висящей сущностью.
@@ -70,6 +71,70 @@ object FenceFollow {
             hitch.snapToAnchor()
         }
         moving.clear()
+    }
+
+    /**
+     * Забор на миг пропадает, когда Sable переносит его на корабль или обратно.
+     * Пока блок ещё есть в мире, якорь не меняется. Иначе ищем тот же забор
+     * на корабле в этой точке или обратно в мире.
+     */
+    fun rebind(level: ServerLevel, anchor: BlockPos): BlockPos? {
+        if (isFence(level, anchor)) return anchor
+        val onShip = fenceOnShip(level, anchor)
+        if (onShip != null) return onShip
+        return fenceBackInWorld(level, anchor)
+    }
+
+    private fun isFence(level: Level, pos: BlockPos): Boolean {
+        return level.getBlockState(pos).`is`(BlockTags.FENCES)
+    }
+
+    private fun nearbyFence(level: Level, around: BlockPos): BlockPos? {
+        if (isFence(level, around)) return around
+        var found: BlockPos? = null
+        var best = 3.0
+        for (dx in -1..1) {
+            for (dy in -1..1) {
+                for (dz in -1..1) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue
+                    val pos = around.offset(dx, dy, dz)
+                    if (!isFence(level, pos)) continue
+                    val dist = hypot(dx.toDouble(), hypot(dy.toDouble(), dz.toDouble()))
+                    if (dist < best) {
+                        best = dist
+                        found = pos
+                    }
+                }
+            }
+        }
+        return found
+    }
+
+    private fun fenceOnShip(level: ServerLevel, worldPos: BlockPos): BlockPos? {
+        val sub = SableImpulse.contraptionAt(level, worldPos) ?: return null
+        val plot = try {
+            sub.logicalPose().transformPositionInverse(Vec3.atCenterOf(worldPos))
+        } catch (_: Throwable) {
+            return null
+        }
+        return nearbyFence(level, BlockPos.containing(plot))
+    }
+
+    private fun fenceBackInWorld(level: ServerLevel, plotPos: BlockPos): BlockPos? {
+        val container = try {
+            ServerSubLevelContainer.getContainer(level)
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        if (!container.inBounds(plotPos)) return null
+        val sub = container.getPlot(ChunkPos(plotPos))?.subLevel as? ServerSubLevel ?: return null
+        if (sub.isRemoved) return null
+        val world = try {
+            sub.logicalPose().transformPosition(Vec3.atCenterOf(plotPos))
+        } catch (_: Throwable) {
+            return null
+        }
+        return nearbyFence(level, BlockPos.containing(world))
     }
 
     /**

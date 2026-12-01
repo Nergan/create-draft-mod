@@ -26,18 +26,24 @@ class ShaftOrbitGoal(private val mob: Mob) : Goal() {
         val hitch = hitch() ?: return
         val state = ModAttachments.getOrCreate(mob)
         val offset = mob.position().subtract(hitch.position())
-        val (x, z) = ShaftDrive.orbitAim(offset.x, offset.z, state.orbitSign)
+        val (x, z) = ShaftDrive.orbitStep(offset.x, offset.z, state.orbitSign)
         val destX = hitch.x + x
         val destZ = hitch.z + z
+        val yaw = ShaftDrive.facingYaw(offset.x, offset.z, state.orbitSign).toFloat()
+        mob.yRot = yaw
+        mob.yBodyRot = yaw
+        mob.yHeadRot = yaw
         mob.navigation.stop()
         mob.moveControl.setWantedPosition(destX, mob.y, destZ, 1.0)
-        mob.lookControl.setLookAt(destX, mob.eyeY, destZ)
+        mob.lookControl.setLookAt(mob.x + (x - offset.x), mob.eyeY, mob.z + (z - offset.z))
     }
 
     private fun hitch(): ShaftHitchEntity? {
         if (mob.level().isClientSide || !mob.isAlive) return null
         val holder = (mob as? Leashable)?.leashHolder ?: return null
-        return holder as? ShaftHitchEntity
+        val hitch = holder as? ShaftHitchEntity ?: return null
+        if (hitch.fenceAnchor != null) return null
+        return hitch
     }
 }
 
@@ -57,7 +63,8 @@ object ShaftOrbit {
     fun reverse(player: Player, target: net.minecraft.world.entity.Entity): Boolean {
         if (player.level().isClientSide || !holdingWrench(player)) return false
         val mob = target as? Mob ?: return false
-        if ((mob as? Leashable)?.leashHolder !is ShaftHitchEntity) return false
+        val hitch = (mob as? Leashable)?.leashHolder as? ShaftHitchEntity ?: return false
+        if (hitch.fenceAnchor != null) return false
         val state = ModAttachments.getOrCreate(mob)
         state.orbitSign = if (state.orbitSign < 0) 1 else -1
         return true

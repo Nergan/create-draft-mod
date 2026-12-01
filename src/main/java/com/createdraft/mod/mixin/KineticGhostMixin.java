@@ -21,6 +21,6 @@ public abstract class KineticGhostMixin {
         Level level = self.getLevel();
         if (level == null) return;
         BlockState world = level.getBlockState(self.getBlockPos());
-        if (world.isAir() || !world.hasBlockEntity()) callback.cancel();
+        if (self.isRemoved() || world.isAir() || !world.hasBlockEntity()) callback.cancel();
     }
 }

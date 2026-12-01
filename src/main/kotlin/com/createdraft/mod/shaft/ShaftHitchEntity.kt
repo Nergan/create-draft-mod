@@ -96,10 +96,17 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
         if (fenceAnchor != null) {
             com.createdraft.mod.harness.FenceFollow.track(this)
             val anchor = fenceAnchor ?: return
-            val world = com.createdraft.mod.harness.FenceFollow.worldCenter(level as ServerLevel, anchor)
+            var world = com.createdraft.mod.harness.FenceFollow.worldCenter(level as ServerLevel, anchor)
+            if (world == null) {
+                val next = com.createdraft.mod.harness.FenceFollow.rebind(level as ServerLevel, anchor)
+                if (next != null) {
+                    fenceAnchor = next
+                    world = com.createdraft.mod.harness.FenceFollow.worldCenter(level as ServerLevel, next)
+                }
+            }
             if (world == null) {
                 absentFenceTicks++
-                if (absentFenceTicks > 10) removeFromWorld(touchKinetics = false)
+                if (absentFenceTicks > 40) removeFromWorld(touchKinetics = false)
                 return
             }
             absentFenceTicks = 0
@@ -121,11 +128,16 @@ class ShaftHitchEntity(type: EntityType<out ShaftHitchEntity>, level: Level) : E
             val current = atan2(mob.z - z, mob.x - x)
             val previousRadius = hypot(mob.xo - x, mob.zo - z)
             val currentRadius = hypot(mob.x - x, mob.z - z)
-            if (previousRadius > 0.4 && currentRadius > 0.4) rpm += ShaftDrive.angleRpm(previous, current)
+            val measured = if (previousRadius > 0.4 && currentRadius > 0.4) {
+                ShaftDrive.angleRpm(previous, current)
+            } else {
+                0.0
+            }
             val direction = ModAttachments.getOrCreate(mob).orbitSign
+            rpm += ShaftDrive.driveRpm(abs(measured), direction)
             if (walker != null && walker.controllingPassenger == null) trail(level as ServerLevel, walker, direction)
         }
-        rpm = rpm.coerceIn(-ShaftDrive.MAX_RPM, ShaftDrive.MAX_RPM)
+        rpm = rpm.coerceIn(-ShaftDrive.WALK_RPM, ShaftDrive.WALK_RPM)
         val blockEntity = level.getBlockEntity(pos)
         if (blockEntity != null) CreateKinetics.sync(level, pos, blockEntity, rpm)
     }

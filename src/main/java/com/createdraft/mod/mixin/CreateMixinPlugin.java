@@ -24,27 +24,23 @@ public class CreateMixinPlugin implements IMixinConfigPlugin {
             return true;
         }
         if (mixinClassName.endsWith("GhostVisualMixin")) {
-            try {
-                Class.forName(
-                        "dev.engine_room.flywheel.lib.visual.AbstractBlockEntityVisual",
-                        false,
-                        CreateMixinPlugin.class.getClassLoader()
-                );
-                return true;
-            } catch (Throwable ignored) {
-                return false;
-            }
+            return present("flywheel", "dev.engine_room.flywheel.lib.visual.AbstractBlockEntityVisual");
         }
+        return present("create", "com.simibubi.create.content.kinetics.base.KineticBlockEntity");
+    }
+
+    /**
+     * Class.forName here loads the mixin target before Mixin can transform it.
+     * KineticBlockEntity pulls in SyncedBlockEntity, and the ghost mixin then
+     * reports that the class was loaded too early and never applies.
+     */
+    private static boolean present(String modId, String binaryName) {
         try {
-            Class.forName(
-                    "com.simibubi.create.content.kinetics.base.KineticBlockEntity",
-                    false,
-                    CreateMixinPlugin.class.getClassLoader()
-            );
-            return true;
+            if (net.neoforged.fml.ModList.get().isLoaded(modId)) return true;
         } catch (Throwable ignored) {
-            return false;
         }
+        String path = binaryName.replace('.', '/') + ".class";
+        return CreateMixinPlugin.class.getClassLoader().getResource(path) != null;
     }
 
     @Override
