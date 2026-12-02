@@ -89,12 +89,12 @@ class DraftServerConfig(builder: ModConfigSpec.Builder) {
             .defineInRange("shaft_speed", 1.0, 0.0, 4.0)
         pullMultiplier = builder
             .comment(
-                "Множитель тяги поводка. 1 — как в формуле. 2 — вдвое сильнее и летающий моб держит вдвое больший вес.",
-                "Тяжёлая конструкция аэронавтики почти не едет и не поднимается, пока это число не вырастет.",
+                "Множитель тяги поводка. 5 — обычная тяга. 1 — формула без усиления.",
+                "Летающий моб удерживает вес во столько же раз: 5 снимает пятикратный вес.",
                 "0 выключает толчок. Выше 16 не берётся.",
             )
             .translation("createdraft.configuration.draft.pull_multiplier")
-            .defineInRange("pull_multiplier", 1.0, 0.0, 16.0)
+            .defineInRange("pull_multiplier", 5.0, 0.0, 16.0)
         builder.pop()
     }
 
@@ -166,7 +166,7 @@ data class DraftSettings(
             fatigueIntervalTicks = 0,
             restDurationTicks = 1,
             shaftSpeed = 1.0,
-            pullMultiplier = 1.0,
+            pullMultiplier = 5.0,
         )
     }
 }

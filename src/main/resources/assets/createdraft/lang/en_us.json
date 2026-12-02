@@ -19,7 +19,7 @@
   "createdraft.configuration.draft.shaft_speed": "Rotation speed",
   "createdraft.configuration.draft.shaft_speed.tooltip": "Multiplier on the rpm a mob's step gives the shaft. 1 matches the step. Several mobs on one block add together.",
   "createdraft.configuration.draft.pull_multiplier": "Pull multiplier",
-  "createdraft.configuration.draft.pull_multiplier.tooltip": "1 is the normal pull. 2 pulls twice as hard, and a flying mob can hold twice the weight. 0 stops the pull.",
+  "createdraft.configuration.draft.pull_multiplier.tooltip": "5 is the normal pull. 1 is the formula without the extra strength. A flying mob holds this many times the weight. 0 stops the pull.",
   "entity.createdraft.shaft_hitch": "Shaft hitch",
   "createdraft.cruise.on": "The mount walks on by itself",
   "createdraft.cruise.off": "The mount listens to you again",

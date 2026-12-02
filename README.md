@@ -38,7 +38,7 @@ Both mods can be installed together. Create Draft has no shared mixins in `Entit
 ## How it is meant to work
 
 1. The player ties a living creature to a fence that stands on a Sable contraption, using a vanilla lead. The lead knot rides with the contraption. While the mob simply stands there, it does not push the contraption: Sable pulls the mob toward the knot, and that pull has no reverse force by itself.
-2. Once per server tick, on Sable's first physics substep, a taut lead pulls the contraption toward the mob. The lead has to be tighter than three blocks, and the mob has to be ridden or in cruise. A flying mob (`FlyingMob` such as a phantom, a bee or parrot, or elytra flight) also pulls vertically. A phantom does not implement `FlyingAnimal`, so without that check the lead only pulled along the ground. When the lead pulls upward, the ship's weight is cancelled. The climb on top of that is the same added speed as the horizontal pull. `pull_multiplier` scales both the shove and the weight a flying lead can hold: 1 keeps the formula, 2 is twice as strong. A standing mob adds nothing. A tick has several physics substeps, and the pull is not repeated on each of them.
+2. Once per server tick, on Sable's first physics substep, a taut lead pulls the contraption toward the mob. The lead has to be tighter than three blocks, and the mob has to be ridden or in cruise. A flying mob (`FlyingMob` such as a phantom, a bee or parrot, or elytra flight) also pulls vertically. A phantom does not implement `FlyingAnimal`, so without that check the lead only pulled along the ground. When the lead pulls upward, the ship's weight is cancelled. The climb on top of that is the same added speed as the horizontal pull. `pull_multiplier` scales both the shove and the weight a flying lead can hold. The usual value is 5. 1 keeps the formula without that extra strength. A standing mob adds nothing. A tick has several physics substeps, and the pull is not repeated on each of them.
 3. Strength comes from the `strength` list (an exact type first, then the highest matching tag), otherwise `default_strength`. Then the potion multiplier and the water multiplier. Strength I at `potion_multiplier` 0.5 multiplies the pull by 1.5. Slowness I divides it by 1.5.
 4. Only the first `max_mobs` mobs on one contraption, ordered by UUID, add force. The others keep the lead, but they do not push and they do not accumulate fatigue.
 5. After `fatigue_interval_ticks` ticks of pulling, the mob receives Slowness I for `rest_duration_ticks` and adds no force during that time. If it is a tamed phantom from the `tamedphantoms` mod and the class has `setOrderedToSit`, it sits. The public `TamedPhantomsApi` has no sit method. If the mod or the method is missing, the server does not crash: the force is simply not added. `fatigue_interval_ticks = 0` turns fatigue off.
@@ -67,7 +67,7 @@ World file: `config/createdraft-server.toml`, section `[draft]`.
 | `fatigue_interval_ticks` | `1200` | Ticks of pulling before a rest. `0` turns fatigue off |
 | `rest_duration_ticks` | `200` | Ticks of rest and of Slowness I |
 | `shaft_speed` | `1.0` | Multiplier on rpm from a mob's step. Several mobs on one block add together |
-| `pull_multiplier` | `1.0` | Multiplier on the pull and on the weight a flying lead can hold. `0` stops the pull |
+| `pull_multiplier` | `5.0` | Multiplier on the pull and on the weight a flying lead can hold. `1` is the formula without the extra strength, `0` stops the pull |
 
 A line that cannot be parsed is skipped. A line with `//` is a comment.
 
@@ -77,4 +77,4 @@ The local `gradle build` was not run on the machine where this was written: deco
 
 ## What has not been checked in game
 
-1.0.9 was tested in a world by the owner: the knot was still offset, and mobs still could not pull an Aeronautics contraption upward. A phantom does not implement `FlyingAnimal`, so the lead ignored height. 1.0.10 puts the knot at the centre of the block and adds `pull_multiplier`. This copy was not launched into a world. Fatigue, potions, water, the mob cap, making the phantom sit, and running alongside Create: Towed are still only covered by the formula tests in `src/test`.
+1.0.10 was tested in a world by the owner: the knot, the pull, and the climb work in this form. 1.0.11 sets the usual `pull_multiplier` to 5. This copy was not launched into a world. Fatigue, potions, water, the mob cap, making the phantom sit, and running alongside Create: Towed are still only covered by the formula tests in `src/test`.
